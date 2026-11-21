@@ -1,0 +1,61 @@
+name: Tâche
+description: Un travail à faire, technique ou non (présentation, recherche, rédaction, démo, code…).
+title: "[Tâche] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Une tâche = un travail précis, que l'on peut terminer.
+        Si elle est trop grosse, découpez-la en plusieurs tâches.
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session concernée
+      options:
+        - 01 · Agriculture
+        - Plusieurs sessions / tout le dépôt
+    validations:
+      required: true
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type de tâche
+      options:
+        - Présentation / slides
+        - Recherche / étude du besoin
+        - Rédaction / documentation
+        - Données (collecte, nettoyage)
+        - Code
+        - Tests / préparation de la démo
+        - Organisation
+        - Autre
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Que faut-il faire ?
+      placeholder: "Ex. : préparer 5 slides qui présentent le persona et son problème."
+    validations:
+      required: true
+
+  - type: textarea
+    id: fini
+    attributes:
+      label: Comment saura-t-on que c'est terminé ?
+      description: Ce qui doit exister ou fonctionner à la fin.
+      placeholder: |
+        - [ ] Les slides sont dans 01-agriculture/docs/
+        - [ ] L'équipe les a relues
+    validations:
+      required: true
+
+  - type: input
+    id: echeance
+    attributes:
+      label: Échéance
+      description: Facultatif.
+      placeholder: "Ex. : samedi 28 novembre"

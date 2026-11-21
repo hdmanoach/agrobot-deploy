@@ -1,0 +1,6 @@
+# Oblige à passer par un des modèles : chaque issue est ainsi complète et facile à trier.
+blank_issues_enabled: false
+contact_links:
+  - name: Guide de contribution
+    url: https://github.com/iSheero-AI/samedis_ia_groupe_5/blob/main/CONTRIBUTING.md
+    about: Comment participer au projet, que vous codiez ou non.

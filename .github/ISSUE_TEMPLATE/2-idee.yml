@@ -1,0 +1,56 @@
+name: Proposer une idée
+description: Une nouvelle fonctionnalité ou une amélioration de la solution.
+title: "[Idée] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Toutes les idées sont les bienvenues, même à moitié formées !
+        L'équipe en discutera dans les commentaires.
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session concernée
+      options:
+        - 01 · Agriculture
+        - Plusieurs sessions / tout le dépôt
+        - Je ne sais pas
+    validations:
+      required: true
+
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Quel problème cette idée résout-elle ?
+      description: Pour qui, et pourquoi c'est utile.
+      placeholder: "Ex. : les agriculteurs n'ont pas toujours de réseau dans les champs."
+    validations:
+      required: true
+
+  - type: textarea
+    id: idee
+    attributes:
+      label: Votre idée
+      description: Ce que la solution devrait faire. Pas besoin de dire comment la coder.
+      placeholder: "Ex. : pouvoir prendre la photo hors ligne et l'envoyer plus tard."
+    validations:
+      required: true
+
+  - type: textarea
+    id: exemples
+    attributes:
+      label: Exemples, croquis, liens
+      description: Facultatif. Une image, une application qui fait déjà quelque chose de semblable…
+
+  - type: dropdown
+    id: priorite
+    attributes:
+      label: Pour quand ?
+      options:
+        - Indispensable pour la démo
+        - Bien pour la démo, mais pas indispensable
+        - Plus tard, si on a le temps
+    validations:
+      required: true

@@ -1,0 +1,18 @@
+name: Question
+description: Vous ne comprenez pas quelque chose, vous hésitez ? Il n'y a pas de question bête.
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Votre question
+      placeholder: "Ex. : comment je lance la démo sur mon ordinateur ?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: contexte
+    attributes:
+      label: Ce que vous avez déjà essayé ou lu
+      description: Facultatif, mais ça aide à vous répondre plus vite.
