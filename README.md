@@ -1,4 +1,4 @@
-# [Nom de l'équipe] · Samedis de l'IA
+# [Aigle] · Samedis de l'IA
 
 > Groupe [n°]
 
