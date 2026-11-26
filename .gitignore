@@ -20,3 +20,4 @@ reports/
 *.faiss
 *.pkl
 .DS_Store
+*-journal

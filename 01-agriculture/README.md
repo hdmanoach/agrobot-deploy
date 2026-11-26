@@ -1,30 +1,149 @@
-# Session 01 · Agriculture · [Titre du cas d'usage]
+# Session 01 · Agriculture · Assistant agricole WhatsApp (Bénin)
 
 ## Le cas d'usage en une phrase
 
-Pour [persona] qui [irritant], notre solution [ce qu'elle fait], ce qui lui permet de [gain].
+Pour des producteurs au Bénin qui cherchent le meilleur prix de leurs vivriers
+(soja, riz, piment, maïs), notre solution répond **sur WhatsApp** (texte ou
+note vocale) au prix du jour par commune, ce qui leur permet de **négocier
+mieux sans se déplacer**.
 
 ## Le problème de départ
 
-[L'irritant retenu, en une ou deux phrases, et ce qu'il coûte au persona.]
+Les prix des marchés varient d'un jour à l'autre et d'une commune à l'autre.
+Sans comparatif fiable et à jour, le producteur vend trop vite ou trop cher,
+et perd du revenu.
 
 ## Ce que fait la solution
 
-1. [Fonctionnalité 1]
-2. [Fonctionnalité 2]
-3. [Fonctionnalité 3]
+1. **API REST** — `GET /prix?produit=soja&commune=Bohicon` : comparatif date + source.
+2. **Démo WhatsApp-like** — `GET /demo` : chat texte/voix, sélecteur FR/fon/yoruba, GPS, prévisions.
+3. **Canaux** — webhook Meta WhatsApp Cloud API (texte + audio) + repli Twilio sandbox.
+4. **Orchestrateur multilingue** — STT → extraction → prix en base → TTS, chaque maillon dégrade proprement.
+
+**Règle absolue : aucun prix n'est inventé.** Tous les prix viennent de la base,
+avec leur date et leur source (`DONNEES_TEST` ou `AGROFLUX`). Le LLM ne sert
+qu'à comprendre la demande — jamais à produire un chiffre.
 
 ## Lancer le projet
 
---
+```bash
+cd 01-agriculture
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env   # renseigner les clés (voir ci-dessous)
+
+# Importer les données de test
+python -m app.db.seed
+
+# Lancer l'API
+uvicorn app.main:app --reload
+
+# Démo navigateur
+# → http://127.0.0.1:8000/demo
+
+# Tests
+python -m pytest -v
+```
+
+### Variables d'environnement (.env)
+
+| Variable | Rôle | Requis pour |
+|---|---|---|
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Meta Cloud API (prioritaire) | Envoi réel WhatsApp |
+| `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | Vérification webhook Meta | Recette |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Sandbox Twilio (repli) | Canal de secours |
+| `GEMINI_API_KEY` | Phrases complexes + langue | Mode `auto`/`llm` |
+| `HF_TOKEN` | STT, traduction, TTS (Inference API) | Notes vocales / fon / yoruba |
+| `EXTRACTION_MODE` | `auto` (déf.) \| `mots-cles` \| `llm` | Choix du mode |
+| `AGROFLUX_API_KEY` | Clé gratuite AgroFlux (`/api/access`) | Import des prix réels |
+| `AGROFLUX_BASE_URL` | `https://agrofluxdata.com` (défaut) | Scraping / API |
+| `DATABASE_URL` | SQLite local ou Supabase pooler (port 6543) | Persistance |
+
+Sans clé, tout fonctionne en dégradation douce : mots-clés français, texte
+seulement, canal console (réponses dans les logs).
+
+### Exemple de requête REST
+
+```bash
+curl "http://127.0.0.1:8000/prix?produit=soja&commune=Bohicon"
+curl "http://127.0.0.1:8000/prix?produit=riz&lat=6.63&lon=2.08"
+```
+
+## Déploiement Render
+
+Fichiers : `render.yaml`, `scripts/start_render.sh`.
+HTTPS automatique (micro + GPS navigateur OK) ; disque éphémérique → seed auto au boot.
+
+```bash
+# Depuis GitHub : New Web Service → root = 01-agriculture
+# Build : pip install -r requirements.txt
+# Start : uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+## Brancher WhatsApp — Meta Cloud API
+
+1. **Console Meta for Developers** → app *Business* → module *WhatsApp* → token + *phone number ID*.
+2. **.env** : `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WEBHOOK_BASE_URL`.
+3. **ngrok** : `ngrok http 8000` puis `WEBHOOK_BASE_URL=https://...ngrok-free.app`.
+4. **Meta → WhatsApp → Configuration** → webhook `https://NGROK/webhook/whatsapp`, jeton = `poc-verify`, s'abonner à `messages`.
+5. **Tester** : *Try it* → texte, localisation ou note vocale.
+
+Signatures Meta `X-Hub-Signature-256` et Twilio `X-Twilio-Signature` → **403** si invalide (testé).
+
+## Source réelle : AgroFlux Bénin
+
+Connecteur `app/services/agroflux.py` (licence CC BY 4.0, attribution
+*AgroFlux Bénin - MAEP*).
+
+```bash
+# 1. Référentiel public sans clé : 10 produits + 229 marchés → data/
+python -m app.services.agroflux
+
+# 2. Avec AGROFLUX_API_KEY (gratuite sur /api/access) :
+#    import en plus des derniers prix → source AGROFLUX
+```
+
+Règles : prix uniquement en base avec date + source ; produit/marché inconnu
+du référentiel local → ignoré (jamais de création fantôme) ; re-run idempotent.
+`python -m app.db.seed` ne dépend pas d'AgroFlux (CSV `DONNEES_TEST` seul).
+
+## Base de données — migrations Alembic + Supabase
+
+Schéma versionné dans `alembic/versions/` (4 tables : `produits`, `communes`,
+`marches`, `releves_prix`).
+
+```bash
+.venv/bin/alembic current
+.venv/bin/alembic upgrade head   # base vierge (Supabase pooler port 6543)
+.venv/bin/python -m app.db.seed
+```
+
+> Supabase : utiliser l'**URL du pooler** (port **6543**), pas le port 5432.
+
 ## Structure
 
 ```
-src/         code de la solution (contrôlé par Quality Guard)
-tests/       tests pytest (contrôlés)
-notebooks/   explorations (non contrôlées)
-docs/        présentation, captures (non contrôlés)
+app/                # code de la solution (contrôlé par Quality Guard)
+  channels/         # base + meta (texte/audio) + twilio + console
+  i18n/messages.py  # messages fixes fr (fon/yoruba prêts à remplir)
+  routes/           # prix, health, webhook, chat, demo
+  services/         # prix, geoloc, comparatif, extraction, llm,
+                    # traduction_voix, orchestrateur, agroflux
+  db/               # models, session, seed
+  static/demo.html  # démo WhatsApp-like
+tests/              # tests pytest (contrôlés)
+data/               # CSV de test (DONNEES_TEST) + référentiel AgroFlux
+alembic/            # migrations
+scripts/            # cron_sync_agroflux.sh, start_render.sh
+prompts/            # réservé
+docs/               # présentation, captures (non contrôlés)
 ```
+
+**Enveloppe multilingue (orchestrateur) :**
+audio → STT → vers FR → extraction → prix (base) → comparatif →
+vers locale → TTS → envoi. Chaque maillon dégrade proprement (repli texte FR).
 
 ## Démo
 

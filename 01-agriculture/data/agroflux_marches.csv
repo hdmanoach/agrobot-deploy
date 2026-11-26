@@ -1,0 +1,230 @@
+id_marche,nom,nom_region
+107,Agbangninzoun,Centre
+108,Agouna,Centre
+84,Aklankpa,Centre
+109,Azogotchébou (Covè),Centre
+85,Bantè,Centre
+81,[Bétail] Agbado (Savalou),Centre
+105,[Bétail] Djidja (Avokanzoun),Centre
+82,[Bétail] Ouèssè (Laminou),Centre
+83,[Bétail] Savalou (Lèma),Centre
+106,[Bétail] Zakpota (Tindji),Centre
+110,Bohicon,Centre
+111,Dan,Centre
+112,Dasso,Centre
+86,Djalloukou,Centre
+113,Djidja,Centre
+114,Domè,Centre
+87,Doumé,Centre
+115,Dovi-Dovè,Centre
+88,Gbomina (Glazoué),Centre
+89,Gobada,Centre
+90,Gouka,Centre
+116,Hlanxi (Zogbodomey),Centre
+117,Houandougon,Centre
+118,Houndjro (Abomey),Centre
+119,Houndo,Centre
+91,Ikinmon,Centre
+120,Kotokpa,Centre
+121,Kpédékpo,Centre
+122,Kpokissa,Centre
+92,Lahotan,Centre
+93,Logozohè,Centre
+123,Massi,Centre
+94,Monkpa,Centre
+95,Ottola,Centre
+96,Ouèdèmè,Centre
+97,Ouèssè,Centre
+124,Ouinhi,Centre
+125,Oulounda-Agadjaligbo,Centre
+126,Oumbèga,Centre
+98,Paouingnan,Centre
+99,Pira,Centre
+100,Savè,Centre
+127,Setto,Centre
+101,Sowigandji,Centre
+102,Tchaouxi (Savalou),Centre
+103,Tchetti,Centre
+128,Tindji (Akodédjro),Centre
+104,Ungbadjo (Dassa-Zoumè),Centre
+129,Yovohi (Agonlin-Houégbo),Centre
+130,Za-Hla,Centre
+26,Alédjo,Nord
+63,Arzéké (Parakou),Nord
+46,Banikoara,Nord
+3,Ban'têtê (Tanguiéta),Nord
+27,Barei,Nord
+28,Bariyénou,Nord
+64,Bembèrèkè,Nord
+29,Bénin (dans la commune de Ouaké),Nord
+65,Bèrèbouayé,Nord
+43,[Bétail] Banikoara,Nord
+24,[Bétail] Bassila (Aoro),Nord
+25,[Bétail] Djougou (Kolokondé),Nord
+44,[Bétail] Gogounou,Nord
+45,[Bétail] Malanville (Guéné),Nord
+1,[Bétail] Matéri,Nord
+59,[Bétail] N'Dali (Bori),Nord
+60,[Bétail] Nikki (Ouenra),Nord
+61,[Bétail] Parakou (ASELCOP),Nord
+2,[Bétail] Péhunco,Nord
+62,[Bétail] Tchaourou,Nord
+4,Birni-Maro,Nord
+66,Biro,Nord
+67,Bouanri,Nord
+30,Bougou,Nord
+5,Boukoumbé,Nord
+6,Cobly,Nord
+31,Copargo,Nord
+68,Dérassi,Nord
+47,Dunkassa,Nord
+69,Fo-Bouré,Nord
+48,Founougo,Nord
+70,Gamia,Nord
+32,Gaounga,Nord
+49,Garo,Nord
+50,Gogounou,Nord
+51,Goumori,Nord
+33,Goussédéa (Bassila),Nord
+71,Guéssou-Bani,Nord
+72,Kalalé,Nord
+52,Kandi,Nord
+53,Karimama,Nord
+34,Kassoua-Allah,Nord
+7,Kérou,Nord
+35,Kikélé,Nord
+36,Kolokondé,Nord
+8,Kouaba,Nord
+9,Kouandé,Nord
+37,Kpaou,Nord
+54,Malanville,Nord
+10,Mangou,Nord
+38,Manigri,Nord
+11,Manta,Nord
+39,Matchatom,Nord
+12,Matéri,Nord
+13,Natitingou (St Kouagou),Nord
+73,N'Dali,Nord
+14,Niaro,Nord
+40,Paparapanga,Nord
+41,Patargo,Nord
+15,Perma,Nord
+55,Ségbana,Nord
+74,Sèkèrè,Nord
+75,Sikki,Nord
+16,Sinaïciré,Nord
+76,Sinendé-Centre,Nord
+56,Sompérékou,Nord
+57,Sori,Nord
+77,Taki-Sari (Nikki),Nord
+17,Taki-Sari (Péhunco),Nord
+18,Tanéka-Koko,Nord
+19,Tchabikouma,Nord
+78,Tchaourou,Nord
+79,Tchatchou,Nord
+80,Tchikandou,Nord
+20,Tèkontè,Nord
+21,Tobré,Nord
+22,Tokotoko,Nord
+23,Toucountouna,Nord
+58,Toura,Nord
+42,Zougou-Yobou (Djougou),Nord
+157,Aba,Sud
+158,Adigun,Sud
+142,Adjaha,Sud
+177,Adjarra,Sud
+178,Affamè,Sud
+143,Agamè,Sud
+195,Agbata,Sud
+144,Agoué,Sud
+179,Ahidahomè (Porto-Novo),Sud
+196,Ahihohomey (dans Abomey-Calavi),Sud
+197,Aïfa,Sud
+198,Akassato,Sud
+159,Akitigbo,Sud
+145,Akodéha,Sud
+180,Akpadanou,Sud
+181,Akpro-Missérété,Sud
+214,Allada,Sud
+160,Assena (Kétou),Sud
+182,Atchoukpa-Houdoto,Sud
+199,Avakpa,Sud
+183,Avrankou,Sud
+132,Azovè,Sud
+184,Azowlissè,Sud
+161,Banigbé,Sud
+175,[Bétail] Adjarra,Sud
+131,[Bétail] Dogbo (Tota),Sud
+156,[Bétail] Kétou (Iwoyé),Sud
+141,[Bétail] Lobogo,Sud
+176,[Bétail] Sèmè-Podji,Sud
+194,[Bétail] Zè,Sud
+200,Cococôdji,Sud
+146,Comé,Sud
+185,Dangbo,Sud
+147,Danhoué,Sud
+229,Dantokpa,Sud
+201,Déssa,Sud
+133,Dévè,Sud
+134,Djékpétimey,Sud
+135,Dogbo,Sud
+148,Doutou,Sud
+162,Efêoutê,Sud
+202,Ganvié-Agblonmè (So-Ava),Sud
+186,Gbagla-Ganfan,Sud
+187,Gbangnito,Sud
+203,Glodjigbé,Sud
+204,Godonoutin,Sud
+149,Grand-Popo,Sud
+205,Hadjanaho,Sud
+206,Hêkanmê,Sud
+207,Hêvié-Djêganto,Sud
+136,Hlassamè,Sud
+150,Honhoué,Sud
+188,Hozin,Sud
+163,Ifangni,Sud
+164,Ikpinlè,Sud
+165,Illara,Sud
+166,Ita-Djêbou,Sud
+137,Kissamè,Sud
+138,Klouékanmè,Sud
+189,Kouti,Sud
+208,Kpassè,Sud
+151,Kpinnou,Sud
+152,Lobogo,Sud
+153,Lokossa,Sud
+209,Lotin-Gbèdjèwin,Sud
+190,Missérété,Sud
+210,Misséssin,Sud
+167,Mondogan,Sud
+168,Mouodani,Sud
+169,Obada (Pobè),Sud
+191,Ouando,Sud
+154,Ouèdèmè-adja,Sud
+211,Ouèdo-Déssato,Sud
+212,Ouègbo,Sud
+213,Pahou,Sud
+192,Podji Agué (Sèmè-Podji),Sud
+170,Sakété,Sud
+215,Savi,Sud
+155,Sè,Sud
+216,Sèdjè-Dénou,Sud
+217,Sèhouè,Sud
+218,Sékou,Sud
+219,Sey (dans Toffo),Sud
+220,Soka,Sud
+171,Takon,Sud
+221,Tangbo-Djêvié,Sud
+172,Tatonnoukon,Sud
+139,Tchito,Sud
+222,Toffo,Sud
+223,Tokpadomè,Sud
+224,Tori-Bossito,Sud
+225,Tori-Gare,Sud
+173,Toubè,Sud
+193,Vakon-Attinsa,Sud
+140,Yénawa (Sodokui),Sud
+174,Yoko,Sud
+226,Yôvô-hi,Sud
+227,Zè,Sud
+228,Zinvié,Sud

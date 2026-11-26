@@ -1,0 +1,14 @@
+# Secrets — jamais commités
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Base de données locale
+data/*.db
+*.db
+.history/*-journal
