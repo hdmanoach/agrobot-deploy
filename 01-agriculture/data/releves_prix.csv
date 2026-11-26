@@ -1,0 +1,13 @@
+produit,marche,prix_fcfa,unite,date_releve,source,statut
+soja,Marche de Bohicon,400,kg,2026-11-18,DONNEES_TEST,test
+soja,Marche Dantokpa,430,kg,2026-11-18,DONNEES_TEST,test
+soja,Marche central de Parakou,380,kg,2026-09-10,DONNEES_TEST,test
+riz,Marche Dantokpa,350,kg,2026-11-17,DONNEES_TEST,test
+riz,Marche de Bohicon,330,kg,2026-11-17,DONNEES_TEST,test
+riz,Marche d'Abomey,360,kg,2026-10-02,DONNEES_TEST,test
+piment,Marche de Bohicon,1200,kg,2026-11-15,DONNEES_TEST,test
+piment,Marche de Porto-Novo,1350,kg,2026-11-15,DONNEES_TEST,test
+piment,Marche de Natitingou,1100,kg,2026-08-20,DONNEES_TEST,test
+mais,Marche d'Abomey,220,kg,2026-11-16,DONNEES_TEST,test
+mais,Marche de Bohicon,200,kg,2026-11-16,DONNEES_TEST,test
+mais,Marche central de Parakou,240,kg,2026-11-16,DONNEES_TEST,test

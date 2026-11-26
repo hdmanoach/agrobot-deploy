@@ -1,0 +1,44 @@
+# Blueprint Render — AgroBot
+# https://render.com/docs/blueprint-spec
+#
+# Après le push git : Render → New → Blueprint → sélectionner ce repo.
+# Ou manuellement : Web Service + startCommand ci-dessous.
+
+services:
+  - type: web
+    name: agrobot
+    runtime: python
+    plan: free
+    region: oregon          # change si besoin (eu-west près du Bénin : frankfurt)
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      # SQLite éphémérique sur le disque Render — le seed relance à chaque boot si vide.
+      # Pour persister : mettre DATABASE_URL vers Supabase (voir README).
+      - key: DATABASE_URL
+        value: sqlite:////tmp/agrobot.db
+      # Démo stable sans dépendre du quota Gemini free
+      - key: EXTRACTION_MODE
+        value: mots-cles
+      - key: RAYON_RECHERCHE_KM
+        value: "50"
+      - key: DELAI_PRIX_ANCIEN_JOURS
+        value: "7"
+      - key: WHATSAPP_VERIFY_TOKEN
+        value: poc-verify
+      # Secrets à saisir dans le dashboard Render (Environment) :
+      #   GEMINI_API_KEY, HF_TOKEN, AGROFLUX_API_KEY,
+      #   WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: HF_TOKEN
+        sync: false
+      - key: AGROFLUX_API_KEY
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false

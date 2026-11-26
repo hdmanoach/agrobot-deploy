@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#008069" />
+<title>AgroBot — Démo</title>
+<style>
+:root {
+  --hdr: #008069;
+  --bg: #EFEAE2;
+  --bg-dark: #0b141a;
+  --sent: #D9FDD3;
+  --recv: #FFFFFF;
+  --txt: #111B21;
+  --txt2: #667781;
+  --tick: #53BDEB;
+  --chip: #FFFFFF;
+  --sys: #FFFFFF;
+  --input-bg: #FFFFFF;
+  --divider: rgba(0,0,0,.08);
+  --bubble-radius: 7.5px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b141a;
+    --bg-dark: #0b141a;
+    --sent: #005c4b;
+    --recv: #202c33;
+    --txt: #e9edef;
+    --txt2: #8696a0;
+    --chip: #202c33;
+    --sys: #182229;
+    --input-bg: #2a3942;
+    --divider: rgba(255,255,255,.06);
+    --hdr: #008069;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: #111B21;
+  color: var(--txt);
+  display: flex; justify-content: center; align-items: stretch;
+}
+button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--tick); outline-offset: 2px;
+}
+/* ——— Cadre téléphone (desktop) ——— */
+#app {
+  width: 100%; max-width: 420px; height: 100vh; height: 100dvh;
+  background: var(--bg); display: flex; flex-direction: column;
+  position: relative; overflow: hidden;
+}
+@media (min-width: 480px) {
+  body { background: #0b141a; padding: 12px 0; }
+  #app { height: calc(100vh - 24px); height: calc(100dvh - 24px);
+         border-radius: 28px; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+}
+/* ——— Bannière ——— */
+#banner {
+  background: #FFD27F; color: #5C4400; font-size: 11px; font-weight: 600;
+  text-align: center; padding: 4px 8px; letter-spacing: .2px; flex: none;
+}
+@media (prefers-color-scheme: dark) { #banner { background: #8a6d1d; color: #fff8e6; } }
+/* ——— En-tête ——— */
+#hdr {
+  background: var(--hdr); color: #fff; flex: none;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  min-height: 56px; z-index: 5;
+}
+#back { font-size: 22px; padding: 8px; line-height: 1; border-radius: 50%; min-width: 44px; min-height: 44px; }
+#back:hover { background: rgba(255,255,255,.12); }
+#avatar {
+  width: 40px; height: 40px; border-radius: 50%; background: #fff;
+  color: var(--hdr); font-weight: 700; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
+#who { flex: 1; min-width: 0; }
+#who .name { font-size: 16px; font-weight: 600; line-height: 1.2; }
+#who .status { font-size: 12px; opacity: .85; }
+#lang {
+  background: #F59E0B; color: #1a1200; border: 2px solid #FBBF24;
+  border-radius: 14px; padding: 6px 8px; font-size: 13px; font-weight: 700;
+  min-height: 36px; max-width: 96px; cursor: pointer;
+}
+#lang option { color: #111B21; background: #fff; }
+/* ——— Conversation ——— */
+#thread {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px 12px 6px;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(0,0,0,.03) 0 2px, transparent 2px),
+    radial-gradient(circle at 70% 60%, rgba(0,0,0,.03) 0 2px, transparent 2px),
+    var(--bg);
+  background-size: 48px 48px, 48px 48px, auto;
+}
+@media (prefers-color-scheme: dark) {
+  #thread {
+    background:
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,.03) 0 2px, transparent 2px),
+      radial-gradient(circle at 70% 60%, rgba(255,255,255,.03) 0 2px, transparent 2px),
+      var(--bg);
+    background-size: 48px 48px, 48px 48px, auto;
+  }
+}
+#daysep {
+  text-align: center; margin: 8px 0 12px;
+}
+#daysep span {
+  background: #FFF; color: var(--txt2); font-size: 11.5px; font-weight: 500;
+  padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark) { #daysep span { background: #182229; color: var(--txt2); } }
+.row { display: flex; margin: 3px 0; }
+.row.me { justify-content: flex-end; }
+.row.bot { justify-content: flex-start; }
+.row.sys { justify-content: center; }
+.bubble {
+  max-width: 85%; padding: 6px 8px 5px 9px; border-radius: var(--bubble-radius);
+  box-shadow: 0 1px 1px rgba(11,20,26,.13);
+  position: relative; word-break: break-word;
+}
+.row.me .bubble {
+  background: var(--sent); border-top-right-radius: 2px;
+}
+.row.bot .bubble {
+  background: var(--recv); border-top-left-radius: 2px;
+}
+.row.sys .bubble {
+  background: var(--sys); max-width: 92%; text-align: center;
+  font-size: 12.5px; color: var(--txt2); padding: 8px 12px;
+}
+.bubble .txt {
+  font-size: 14.5px; line-height: 1.4; white-space: pre-wrap;
+  margin: 0; color: var(--txt);
+}
+.bubble .meta {
+  display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+  margin-top: 2px; font-size: 11px; color: var(--txt2); line-height: 1;
+}
+.tick { color: var(--txt2); font-size: 13px; letter-spacing: -2px; }
+.tick.read { color: var(--tick); }
+/* prix : ligne source/date discrète */
+.bubble .src { font-size: 11.5px; color: var(--txt2); opacity: .9; }
+/* ——— Indicateur saisie ——— */
+.typing .bubble {
+  background: var(--recv); padding: 12px 14px; display: flex; gap: 5px; align-items: center;
+}
+.typing i {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--txt2);
+  animation: blink 1.2s infinite ease-in-out;
+}
+.typing i:nth-child(2) { animation-delay: .2s; }
+.typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,80%,100% { opacity: .25; transform: scale(.85);} 40% { opacity: 1; transform: scale(1);} }
+/* ——— Note vocale ——— */
+.voice { display: flex; align-items: center; gap: 8px; min-width: 200px; }
+.voice .play {
+  width: 40px; height: 40px; border-radius: 50%; background: var(--hdr);
+  color: #fff; font-size: 16px; flex: none; display: flex;
+  align-items: center; justify-content: center; min-width: 40px; min-height: 40px;
+}
+.voice .body { flex: 1; min-width: 0; }
+.wave { display: flex; align-items: center; gap: 2px; height: 26px; }
+.wave b {
+  flex: 1; background: var(--txt2); opacity: .45; border-radius: 1px;
+  min-width: 2px; transition: opacity .15s;
+}
+.row.me .wave b { background: #54656F; }
+.wave b.on { opacity: 1; background: var(--hdr); }
+.row.me .wave b.on { background: #008069; }
+.voice .sub {
+  display: flex; justify-content: space-between; font-size: 11px;
+  color: var(--txt2); margin-top: 2px;
+}
+.voice .spd {
+  font-size: 11px; font-weight: 600; color: var(--txt2);
+  padding: 4px 6px; border-radius: 8px; min-height: 28px;
+}
+.voice .spd:hover { background: rgba(0,0,0,.06); }
+/* ——— Réponses rapides ——— */
+#chips {
+  display: flex; gap: 8px; overflow-x: auto; padding: 6px 12px 8px;
+  flex: none; scrollbar-width: none;
+}
+#chips::-webkit-scrollbar { display: none; }
+#chips button {
+  background: var(--chip); color: var(--hdr); border: 1px solid rgba(0,128,105,.35);
+  border-radius: 16px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+  white-space: nowrap; min-height: 36px; box-shadow: 0 1px 1px rgba(0,0,0,.08);
+}
+#chips button:active { background: var(--sent); }
+#chips button.langue {
+  background: #F59E0B; color: #1a1200; border: 2px solid #FBBF24;
+  font-weight: 700;
+}
+#chips button.langue:active { background: #FBBF24; }
+/* ——— Saisie ——— */
+#composer {
+  flex: none; display: flex; align-items: flex-end; gap: 6px;
+  padding: 6px 8px calc(8px + var(--safe-bottom));
+  background: var(--bg);
+}
+@media (prefers-color-scheme: dark) { #composer { background: #0b141a; } }
+#composer .field {
+  flex: 1; display: flex; align-items: center; background: var(--input-bg);
+  border-radius: 22px; padding: 4px 6px 4px 8px; min-height: 46px;
+  box-shadow: 0 1px 1px rgba(0,0,0,.08); position: relative;
+}
+#attach {
+  width: 40px; height: 40px; border-radius: 50%; font-size: 20px;
+  display: flex; align-items: center; justify-content: center; flex: none;
+  color: var(--txt2); min-width: 40px; min-height: 40px;
+}
+#attach:hover { background: rgba(0,0,0,.06); }
+#input {
+  flex: 1; border: 0; background: transparent; font-size: 15.5px;
+  padding: 8px 4px; color: var(--txt); min-width: 0; min-height: 38px;
+}
+#input:focus { outline: none; }
+#input::placeholder { color: var(--txt2); }
+#send {
+  width: 48px; height: 48px; border-radius: 50%; background: var(--hdr);
+  color: #fff; font-size: 20px; flex: none; display: flex;
+  align-items: center; justify-content: center;
+  min-width: 48px; min-height: 48px; position: relative;
+  touch-action: none; user-select: none;
+}
+#send:disabled { opacity: .5; }
+#send.rec { background: #dc2626; }
+#send.ready-voice { background: #0ea5e9; box-shadow: 0 0 0 3px rgba(14,165,233,.35); }
+#recui {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(#fff var(--p,0deg), transparent 0);
+  opacity: .35; pointer-events: none; display: none;
+}
+#send.rec #recui { display: block; }
+#rectimer {
+  display: none; position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+  background: #dc2626; color: #fff; font-size: 12px; font-weight: 700;
+  padding: 4px 10px; border-radius: 12px; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25);
+}
+#send.rec #rectimer { display: block; }
+/* Overlay annulation */
+#cancelzone {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 120px;
+  display: none; align-items: flex-end; justify-content: center;
+  padding-bottom: 90px; pointer-events: none; z-index: 20;
+}
+#cancelzone.on { display: flex; }
+#cancelzone span {
+  background: #dc2626; color: #fff; font-size: 13px; font-weight: 600;
+  padding: 8px 14px; border-radius: 16px;
+}
+/* ——— Erreurs ——— */
+#errbox {
+  display: none; position: absolute; left: 16px; right: 16px; bottom: 72px;
+  background: var(--sys); border-radius: 12px; padding: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.2); z-index: 30; text-align: center;
+}
+#errbox.on { display: block; }
+#errbox p { margin: 0 0 10px; font-size: 13.5px; color: var(--txt); }
+#errbox .acts { display: flex; gap: 8px; justify-content: center; }
+#errbox button {
+  background: var(--hdr); color: #fff; border-radius: 8px;
+  padding: 10px 18px; font-size: 14px; font-weight: 600; min-height: 40px;
+}
+#errbox button.ghost { background: transparent; color: var(--txt2); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+/* ——— Écoute / note vocale en attente ——— */
+#listen {
+  display: none; position: absolute; left: 50%; bottom: 78px;
+  transform: translateX(-50%); background: #111B21; color: #fff;
+  font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 20px;
+  z-index: 25; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.3);
+  align-items: center; gap: 8px;
+}
+#listen.on { display: flex; }
+#listen .dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #ef4444;
+  animation: blink 1s infinite;
+}
+/* ——— Bouton prévisions (dans la bulle) ——— */
+.btn-prev {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 8px 12px; border-radius: 16px;
+  background: rgba(0,128,105,.12); color: var(--hdr);
+  font-size: 12.5px; font-weight: 700; min-height: 36px;
+  border: 1px solid rgba(0,128,105,.35);
+}
+.btn-prev:active { background: var(--sent); }
+/* Graphique SVG dans une bulle */
+.chart-wrap { margin-top: 8px; background: rgba(0,0,0,.04); border-radius: 8px; padding: 8px; }
+.chart-wrap .titre { font-size: 12px; font-weight: 700; color: var(--txt); margin-bottom: 4px; }
+.chart-wrap svg { width: 100%; height: auto; display: block; }
+.chart-wrap .vide { font-size: 12px; color: var(--txt2); padding: 8px 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="banner" role="note">Simulation de démonstration, pas WhatsApp</div>
+
+  <header id="hdr">
+    <button id="back" type="button" aria-label="Retour (décoratif)">‹</button>
+    <div id="avatar" aria-hidden="true">AB</div>
+    <div id="who">
+      <div class="name">AgroBot</div>
+      <div class="status" id="status" aria-live="polite">en ligne</div>
+    </div>
+    <label class="sr" for="lang">Langue</label>
+    <select id="lang" aria-label="Langue de l'interface">
+      <option value="fr">FR</option>
+      <option value="fon">FON</option>
+      <option value="yoruba">YOR</option>
+    </select>
+  </header>
+
+  <main id="thread" role="log" aria-live="polite" aria-relevant="additions">
+    <div id="daysep"><span id="daylabel">Aujourd'hui</span></div>
+  </main>
+
+  <div id="chips" role="group" aria-label="Réponses rapides"></div>
+
+  <div id="composer">
+    <div class="field">
+      <button id="attach" type="button" aria-label="Partager ma position" title="Position">📍</button>
+      <label class="sr" for="input">Message</label>
+      <input id="input" type="text" autocomplete="off"
+             placeholder="Message" enterkeyhint="send" />
+    </div>
+    <button id="send" type="button" aria-label="Enregistrer une note vocale">
+      <span id="sendicon" aria-hidden="true">🎤</span>
+      <span id="recui"></span>
+      <span id="rectimer">0:00</span>
+    </button>
+  </div>
+
+  <div id="cancelzone" aria-hidden="true"><span id="cancellabel">Annuler</span></div>
+
+  <div id="errbox" role="alertdialog" aria-labelledby="errtext">
+    <p id="errtext">Réseau indisponible, réessayez</p>
+    <div class="acts">
+      <button type="button" id="errretry">Réessayer</button>
+      <button type="button" class="ghost" id="errclose">Fermer</button>
+    </div>
+  </div>
+
+  <div id="listen" role="status" aria-live="polite">
+    <span class="dot"></span><span id="listenlabel">Je vous écoute…</span>
+  </div>
+
+  <audio id="hiddenAudio" hidden></audio>
+</div>
+
+<script>
+"use strict";
+/* ===== i18n (fr par défaut — fon / yoruba prêts) ===== */
+const I18N = {
+  fr: {
+    online: "en ligne", typing: "écrit…", placeholder: "Message",
+    today: "Aujourd'hui", banner: "Simulation de démonstration, pas WhatsApp",
+    sharePos: "📍 Position partagée",
+    sysPos: "Position enregistrée. Demandez « marche le plus proche ».",
+    sysPosFail: "Position refusée ou indisponible.",
+    sysErr: "Réseau indisponible, réessayez",
+    retry: "Réessayer", close: "Fermer",
+    recCancel: "Glisser à gauche pour annuler",
+    chips: ["Prix du soja", "Prix du riz", "Marché le plus proche", "Changer de langue"],
+    langSwitch: "Langue : français",
+    voiceFail: "Note vocale non envoyée — réessayez.",
+    needHttps: "Micro et GPS nécessitent HTTPS (ngrok) ou localhost.",
+    gpsOk: "📍 Position partagée",
+    emptyPos: "Je n'ai pas votre position.",
+    welcome: "Bonjour ! Je suis AgroBot.\nDemandez par exemple :\n• Prix du soja à Bohicon\n• Prix du riz à Cotonou\nJe n'affiche jamais de prix inventé.",
+    listen: "Je vous écoute…",
+    readyVoice: "Note vocale prête — appuyez sur ➤ pour envoyer",
+    prev: "📈 Prévisions de vente",
+    prevEmpty: "Pas encore assez de relevés pour un graphique.",
+    prevTitre: "Évolution des prix (FCFA)"
+  },
+  fon: {
+    online: "nu le", typing: "o kè…", placeholder: "Kɔ́kɔ́",
+    today: "Oyì",
+    banner: "Símúlásíòn, kákà WhatsApp",
+    sharePos: "📍 Ata do nù",
+    sysPos: "Ata do nù. Bɔ wá: « marche le plus proche ».",
+    sysPosFail: "A kàn tán ata do nù.",
+    sysErr: "Nétɛ̀wò kùnà, gbè kán o",
+    retry: "Gbè kán", close: "Tì",
+    recCancel: "Yọ́ sọ́tònú láti pa",
+    chips: ["Wà àjé soja", "Wà àjé rice", "Marché tó sùn", "Yí oríṣì"],
+    langSwitch: "Èdè: fon",
+    voiceFail: "A kàn fi ohùn rán — gbè kán.",
+    needHttps: "Ohùn àti GPS ní HTTPS (ngrok) tàbí localhost.",
+    emptyPos: "Mi kò ní ipò yín.",
+    welcome: "Bɔ̀ wá! Mi ní AgroBot.\nBí wá:\n• Wà àjé soja tó Bohicon\nMi kò ní àjé tí kò sí níbí.",
+    listen: "Mi ń gbọ́…",
+    readyVoice: "Ohùn ti é — kànnù ➤ láti fi rán",
+    prev: "📈 Àwọn òwò àkọ́kọ́",
+    prevEmpty: "Kò sí data tó púpọ̀ fún àwòrán.",
+    prevTitre: "Àwọn òwò (FCFA)"
+  },
+  yoruba: {
+    online: "ní ó lè", typing: "ń kọ…", placeholder: "Àkọsílẹ̀",
+    today: "Lónìí",
+    banner: "Ìwé àkọsílẹ̀, kìí ṣe WhatsApp",
+    sharePos: "📍 Ipò ti pín",
+    sysPos: "Ipò ti fọwọ́ sílẹ̀. Bẹ̀ wọ́n: « ṣòkè tó súnmọ́ ».",
+    sysPosFail: "Ipò kò gba.",
+    sysErr: "Nẹ́tíwọ́kù kùnà, gbìyànjú lẹ́ẹ̀kan sí i",
+    retry: "Gbìyànjú", close: "Tí",
+    recCancel: "Fò sọ́tònú láti fagile",
+    chips: ["Oje soja", "Oje èsùn", "Ọjà tó súnmọ́", "Àyàmo ìwé"],
+    langSwitch: "Èdè: yorùbá",
+    voiceFail: "Ohùn kò rán — gbìyànjú.",
+    needHttps: "Ohùn àti GPS ní HTTPS (ngrok) tàbí localhost.",
+    emptyPos: "Mo ní ipò rẹ.",
+    welcome: "Báwo! Mo jẹ́ AgroBot.\nBí wá:\n• Oje soja sí Bohicon\nMi kò ní oje àìsí.",
+    listen: "Mo ń tẹ̀síwájú…",
+    readyVoice: "Ohùn tiẹ̀ — tẹ ➤ láti fi ránṣẹ́",
+    prev: "📈 Àwọn òwò",
+    prevEmpty: "Kò sí dátà tó púpọ̀ fún àwòrán.",
+    prevTitre: "Ìtẹ̀síwájú òwò (FCFA)"
+  }
+};
+let lang = "fr";
+const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.fr[k] || k;
+
+/* ===== État ===== */
+const thread = document.getElementById("thread");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const sendIcon = document.getElementById("sendicon");
+const statusEl = document.getElementById("status");
+const chipsEl = document.getElementById("chips");
+const errbox = document.getElementById("errbox");
+const errtext = document.getElementById("errtext");
+const hiddenAudio = document.getElementById("hiddenAudio");
+const cancelzone = document.getElementById("cancelzone");
+const cancellabel = document.getElementById("cancellabel");
+
+let position = null;          // {latitude, longitude}
+let busy = false;
+let lastAction = null;        // pour Réessayer
+let recorder = null, recChunks = [], recStart = 0, recTimer = null;
+let recCancelled = false, recStartX = 0;
+let playing = null;           // {el, btn, bars, raf, audio, speed}
+let pendingVoice = null;      // Blob en attente d'envoi (micro → ➤)
+let lastPrix = null;          // {produit, commune} pour le graphique
+
+/* ===== Utilitaires ===== */
+function heure(d = new Date()) {
+  return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+function scrollBas() {
+  thread.scrollTop = thread.scrollHeight;
+}
+function setStatus(text) { statusEl.textContent = text; }
+
+function coches(etat) {
+  // etat: "sent" (grise 1) | "read" (2 bleues)
+  if (etat === "read") return '<span class="tick read" aria-label="Lu">✓✓</span>';
+  if (etat === "sent") return '<span class="tick" aria-label="Envoyé">✓</span>';
+  return "";
+}
+
+function ajouterLigne(cote, html, etat) {
+  const row = document.createElement("div");
+  row.className = "row " + cote;
+  const bub = document.createElement("div");
+  bub.className = "bubble";
+  bub.innerHTML = html +
+    '<div class="meta"><span>' + heure() + "</span>" + coches(etat) + "</div>";
+  row.appendChild(bub);
+  thread.appendChild(row);
+  scrollBas();
+  return row;
+}
+
+function ajouterSysteme(texte) {
+  const row = document.createElement("div");
+  row.className = "row sys";
+  row.innerHTML = '<div class="bubble"></div>';
+  row.querySelector(".bubble").textContent = texte;
+  thread.appendChild(row);
+  scrollBas();
+}
+
+function montrerTyping() {
+  const row = document.createElement("div");
+  row.className = "row bot typing";
+  row.id = "typing";
+  row.innerHTML = '<div class="bubble" aria-label="AgroBot écrit"><i></i><i></i><i></i></div>';
+  thread.appendChild(row);
+  scrollBas();
+  setStatus(t("typing"));
+}
+function cacherTyping() {
+  const el = document.getElementById("typing");
+  if (el) el.remove();
+  setStatus(t("online"));
+}
+
+/* Mise en réponse : puces • + ligne source/date discrète */
+function formaterReponse(texte) {
+  const esc = texte.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  // Ligne « source / date » souvent en fin ou entre tirets
+  return esc.replace(
+    /(source\s*[:\-].*|DONNEES_TEST.*|AGROFLUX.*|\d{2}\/\d{2}\/\d{4}.*)/gi,
+    '<span class="src">$1</span>'
+  );
+}
+
+/* ===== Messages ===== */
+function ajouterMoi(texte, etat = "sent") {
+  const esc = texte.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  return ajouterLigne("me", '<p class="txt">' + esc + "</p>", etat);
+}
+
+/* Dernière demande prix détectée (pour le bouton prévisions) */
+const PRODUITS = ["soja","riz","maïs","mais","piment","haricot","ignam","igname","manioc","tomate","oignon"];
+const COMMUNES = ["bohicon","cotonou","parakou","natitingou","abomey","porto-novo","djougou","lobody","kandi","save","allada","comè","grand-popo","ouidah","athiémé","bopa","dogbo","lalo","zangnanado"];
+function capturerPrix(message) {
+  const n = message.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const p = PRODUITS.find(x => n.includes(x));
+  const c = COMMUNES.find(x => n.includes(x));
+  if (p || c) lastPrix = { produit: p || (lastPrix && lastPrix.produit) || null,
+                           commune: c || (lastPrix && lastPrix.commune) || null };
+}
+
+/* Bouton « Prévisions » sous une réponse qui contient des prix */
+function ajouterPrevisions(row, texte) {
+  if (!/FCFA|Comparatif|Aucun prix/i.test(texte)) return;
+  if (!lastPrix || !lastPrix.produit) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-prev";
+  btn.setAttribute("aria-label", t("prev"));
+  btn.textContent = t("prev");
+  btn.addEventListener("click", () => ouvrirPrevisions(btn, row));
+  row.querySelector(".bubble").appendChild(btn);
+}
+
+async function ouvrirPrevisions(btn, row) {
+  if (!lastPrix || !lastPrix.produit) return;
+  btn.disabled = true;
+  const q = new URLSearchParams({ produit: lastPrix.produit });
+  if (lastPrix.commune) q.set("commune", lastPrix.commune);
+  try {
+    const r = await fetch("/prix?" + q.toString());
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    afficherGraphique(row, data);
+  } catch (e) {
+    const div = document.createElement("div");
+    div.className = "chart-wrap";
+    div.innerHTML = '<div class="vide"></div>';
+    div.querySelector(".vide").textContent = t("sysErr");
+    row.querySelector(".bubble").appendChild(div);
+  } finally {
+    btn.remove();
+  }
+}
+
+function afficherGraphique(row, data) {
+  const div = document.createElement("div");
+  div.className = "chart-wrap";
+  const releves = (data.releves || []).slice().reverse(); // chrono
+  if (releves.length < 2) {
+    div.innerHTML = '<div class="vide"></div>';
+    div.querySelector(".vide").textContent = t("prevEmpty");
+    row.querySelector(".bubble").appendChild(div);
+    scrollBas();
+    return;
+  }
+  const W = 260, H = 120, pad = 28;
+  const prix = releves.map(r => r.prix_fcfa);
+  const min = Math.min(...prix), max = Math.max(...prix);
+  const span = Math.max(1, max - min);
+  const bw = Math.min(36, (W - pad * 2) / releves.length - 6);
+  let bars = "", labels = "";
+  releves.forEach((r, i) => {
+    const x = pad + i * ((W - pad * 2) / releves.length) + 3;
+    const h = 8 + ((r.prix_fcfa - min) / span) * (H - 40);
+    const y = H - 22 - h;
+    bars += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="#008069" opacity=".85"/>`;
+    bars += `<text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" font-size="9" fill="#667781">${r.prix_fcfa}</text>`;
+    const d = (r.date_releve || "").slice(5).replace("-", "/");
+    labels += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="8" fill="#667781">${d}</text>`;
+  });
+  div.innerHTML =
+    '<div class="titre"></div>' +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t("prevTitre")}">` +
+    bars + labels + "</svg>";
+  div.querySelector(".titre").textContent =
+    t("prevTitre") + " — " + (data.produit || "") +
+    (lastPrix.commune ? " · " + lastPrix.commune : "");
+  row.querySelector(".bubble").appendChild(div);
+  scrollBas();
+}
+
+function ajouterBot(texte) {
+  const row = ajouterLigne("bot", '<p class="txt">' + formaterReponse(texte) + "</p>", null);
+  ajouterPrevisions(row, texte);
+  return row;
+}
+
+function ajouterPosition() {
+  const row = ajouterMoi(t("sharePos"), "sent");
+  row.dataset.kind = "pos";
+  return row;
+}
+
+/* ===== Note vocale (bulle) ===== */
+function dureeFmt(s) {
+  const m = Math.floor(s / 60), r = Math.round(s % 60);
+  return m + ":" + String(r).padStart(2, "0");
+}
+function barres(n = 28) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const v = 20 + Math.abs(Math.sin(i * 1.7)) * 70 + (i % 3) * 8;
+    h += '<b style="height:' + Math.min(100, v) + '%"></b>';
+  }
+  return h;
+}
+
+function ajouterVocale(cote, src, duree, etat) {
+  const row = document.createElement("div");
+  row.className = "row " + cote;
+  const id = "va" + Date.now() + Math.random().toString(36).slice(2, 6);
+  row.innerHTML =
+    '<div class="bubble"><div class="voice">' +
+      '<button class="play" type="button" id="' + id + 'b" aria-label="Lecture">▶</button>' +
+      '<div class="body">' +
+        '<div class="wave" id="' + id + 'w" aria-hidden="true">' + barres() + "</div>" +
+        '<div class="sub"><span id="' + id + 'd">0:00' +
+          (duree ? " / " + dureeFmt(duree) : "") +
+        '</span><span>' + (cote === "me" ? "Vous" : "AgroBot") + "</span></div>" +
+      "</div>" +
+      '<button class="spd" type="button" id="' + id + 's" aria-label="Vitesse">1x</button>' +
+    "</div>" +
+    '<div class="meta"><span>' + heure() + "</span>" + coches(etat) + "</div></div>";
+  thread.appendChild(row);
+  scrollBas();
+
+  const audio = new Audio(src);
+  const btn = row.querySelector(".play");
+  const wave = row.querySelector(".wave");
+  const dlab = row.querySelector('[id$="d"]');
+  const spd = row.querySelector(".spd");
+  let speed = 1;
+
+  function stop() {
+    audio.pause(); audio.currentTime = 0;
+    btn.textContent = "▶"; btn.setAttribute("aria-label", "Lecture");
+    wave.querySelectorAll("b").forEach(b => b.classList.remove("on"));
+    if (playing && playing.audio === audio) playing = null;
+    cancelAnimationFrame(playing && playing.raf ? playing.raf : 0);
+  }
+  btn.addEventListener("click", () => {
+    if (!audio.paused) { stop(); return; }
+    if (playing && playing.audio !== audio) playing.stop && playing.stop();
+    audio.playbackRate = speed;
+    audio.play();
+    btn.textContent = "❚❚"; btn.setAttribute("aria-label", "Pause");
+    const bars = wave.querySelectorAll("b");
+    function tick() {
+      if (audio.paused) return;
+      const p = audio.duration ? audio.currentTime / audio.duration : 0;
+      bars.forEach((b, i) => b.classList.toggle("on", i / bars.length <= p));
+      dlab.textContent = dureeFmt(audio.currentTime) +
+        (audio.duration ? " / " + dureeFmt(audio.duration) : "");
+      playing = { audio, raf: requestAnimationFrame(tick), stop };
+    }
+    playing = { audio, stop };
+    tick();
+    audio.onended = stop;
+  });
+  spd.addEventListener("click", () => {
+    speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
+    spd.textContent = speed + "x";
+    audio.playbackRate = speed;
+  });
+  return row;
+}
+
+/* ===== Réponses rapides ===== */
+function majChips() {
+  chipsEl.innerHTML = "";
+  t("chips").forEach((label, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    if (i === 3 || /langue|oríṣì|àyàmo/i.test(label)) b.classList.add("langue");
+    b.addEventListener("click", () => {
+      // « Changer de langue » cycle fr → fon → yoruba
+      if (i === 3 || /langue|oríṣì|àyàmo/i.test(label)) {
+        cycleLangue();
+        return;
+      }
+      envoyerTexte(versApi(label));
+    });
+    chipsEl.appendChild(b);
+  });
+}
+/* Mappe les chips vers des demandes API claires (produit + commune) */
+function versApi(label) {
+  const map = {
+    "Prix du soja": "prix soja Bohicon",
+    "Prix du riz": "prix riz Cotonou",
+    "Marché le plus proche": "prix soja Bohicon",
+    "Wà àjé soja": "prix soja Bohicon",
+    "Wà àjé rice": "prix riz Cotonou",
+    "Marché tó sùn": "prix soja Bohicon",
+    "Oje soja": "prix soja Bohicon",
+    "Oje èsùn": "prix riz Cotonou",
+    "Ọjà tó súnmọ́": "prix soja Bohicon"
+  };
+  return map[label] || label;
+}
+function cycleLangue() {
+  const ordre = ["fr", "fon", "yoruba"];
+  lang = ordre[(ordre.indexOf(lang) + 1) % 3];
+  document.getElementById("lang").value = lang;
+  appliquerLangue();
+}
+function appliquerLangue() {
+  document.getElementById("banner").textContent = t("banner");
+  input.placeholder = t("placeholder");
+  document.getElementById("daylabel").textContent = t("today");
+  cancellabel.textContent = t("recCancel");
+  errtext.textContent = t("sysErr");
+  document.getElementById("errretry").textContent = t("retry");
+  document.getElementById("errclose").textContent = t("close");
+  document.getElementById("listenlabel").textContent = t("listen");
+  if (!busy) setStatus(t("online"));
+  majChips();
+}
+
+/* ===== API ===== */
+function erreur(msg, retry) {
+  lastAction = retry || null;
+  errtext.textContent = msg || t("sysErr");
+  errbox.classList.add("on");
+}
+function fermerErreur() { errbox.classList.remove("on"); }
+document.getElementById("errclose").addEventListener("click", fermerErreur);
+document.getElementById("errretry").addEventListener("click", () => {
+  fermerErreur();
+  if (lastAction) lastAction();
+});
+
+async function appelerChat(message) {
+  const body = { message, nouvelle_conversation: false };
+  if (position) { body.latitude = position.latitude; body.longitude = position.longitude; }
+  const r = await fetch("/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json(); // { reponse, reponse_audio, extraits }
+}
+
+async function envoyerTexte(message) {
+  if (busy || !message.trim()) return;
+  busy = true; fermerErreur();
+  capturerPrix(message);
+  ajouterMoi(message, "sent");
+  input.value = ""; majBouton();
+  montrerTyping();
+  const retry = () => envoyerTexte(message);
+  try {
+    const data = await appelerChat(message);
+    cacherTyping();
+    const row = ajouterBot(data.reponse || "");
+    row.querySelector(".tick") && row.querySelector(".tick").remove();
+    // coches : passage sent → read
+    const meta = row.querySelector(".meta");
+    meta.insertAdjacentHTML("beforeend", coches("read"));
+    majChips();
+  } catch (e) {
+    cacherTyping();
+    erreur(t("sysErr"), retry);
+  } finally {
+    busy = false;
+  }
+}
+
+async function envoyerAudio(blob) {
+  if (busy) return;
+  busy = true; fermerErreur();
+  const src = URL.createObjectURL(blob);
+  ajouterVocale("me", src, null, "sent");
+  montrerTyping();
+  const retry = () => envoyerAudio(blob);
+  try {
+    const fd = new FormData();
+    const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+    fd.append("fichier", blob, "note." + ext);
+    const r = await fetch("/chat/voice", { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "HTTP " + r.status);
+    cacherTyping();
+    ajouterBot(data.reponse || data.transcription || "");
+    if (data.audio_reponse_base64) {
+      const audioSrc = "data:" + (data.audio_reponse_mime || "audio/ogg") +
+        ";base64," + data.audio_reponse_base64;
+      ajouterVocale("bot", audioSrc, null, null);
+    }
+    majChips();
+  } catch (e) {
+    cacherTyping();
+    const detail = (e && e.message && e.message !== "HTTP 503")
+      ? String(e.message).slice(0, 160)
+      : t("voiceFail");
+    erreur(detail, retry);
+  } finally {
+    busy = false;
+  }
+}
+
+/* ===== Position ===== */
+document.getElementById("attach").addEventListener("click", () => {
+  if (!window.isSecureContext) {
+    erreur(t("needHttps"), null);
+    return;
+  }
+  if (!navigator.geolocation) {
+    ajouterSysteme(t("sysPosFail"));
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      position = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      ajouterPosition();
+      ajouterSysteme(t("sysPos"));
+    },
+    (err) => {
+      // 1 = permission refusée, 2 = indisponible, 3 = timeout
+      ajouterSysteme(err && err.code === 1 ? t("sysPosFail") : t("sysPosFail"));
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+});
+
+/* ===== Bouton micro / envoi ===== */
+const listenEl = document.getElementById("listen");
+const listenLabel = document.getElementById("listenlabel");
+
+function majBouton() {
+  if (pendingVoice) {
+    sendIcon.textContent = "➤";
+    sendBtn.setAttribute("aria-label", "Envoyer la note vocale");
+    sendBtn.classList.add("ready-voice");
+    return;
+  }
+  sendBtn.classList.remove("ready-voice");
+  const vide = input.value.trim().length === 0;
+  sendIcon.textContent = vide ? "🎤" : "➤";
+  sendBtn.setAttribute("aria-label",
+    vide ? "Enregistrer une note vocale" : "Envoyer le message");
+}
+input.addEventListener("input", majBouton);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && input.value.trim()) {
+    e.preventDefault();
+    envoyerTexte(input.value.trim());
+  }
+});
+
+function pickMime() {
+  if (typeof MediaRecorder === "undefined") return "";
+  const candidats = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+  for (const c of candidats) {
+    if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c)) return c;
+  }
+  return "";
+}
+
+async function demarrerEnregistrement() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = pickMime();
+    recChunks = [];
+    recorder = mime ? new MediaRecorder(stream, { mimeType: mime })
+                    : new MediaRecorder(stream);
+    recCancelled = false;
+    recStart = Date.now();
+    recorder.ondataavailable = (e) => { if (e.data.size) recChunks.push(e.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach(tr => tr.stop());
+      stopRecUI();
+      if (recCancelled) return;
+      const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+      if (blob.size > 0) {
+        // Pas d'envoi auto : on attend le clic sur ➤
+        pendingVoice = blob;
+        listenLabel.textContent = t("readyVoice");
+        listenEl.classList.add("on");
+        majBouton();
+        setTimeout(() => {
+          if (pendingVoice) listenEl.classList.remove("on");
+        }, 4000);
+      }
+    };
+    recorder.start();
+    startRecUI();
+  } catch (err) {
+    const detail = (err && err.name === "NotAllowedError")
+      ? t("needHttps")
+      : t("voiceFail");
+    erreur(detail, null);
+  }
+}
+function startRecUI() {
+  sendBtn.classList.add("rec");
+  sendIcon.textContent = "■";
+  cancelzone.classList.add("on");
+  cancellabel.textContent = t("recCancel");
+  listenLabel.textContent = t("listen");
+  listenEl.classList.add("on");
+  recTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - recStart) / 1000);
+    document.getElementById("rectimer").textContent = dureeFmt(s);
+    const deg = Math.min(360, s * 12); // 30 s max visuel
+    document.getElementById("recui").style.setProperty("--p", deg + "deg");
+  }, 250);
+}
+function stopRecUI() {
+  sendBtn.classList.remove("rec");
+  listenEl.classList.remove("on");
+  majBouton();
+  cancelzone.classList.remove("on");
+  document.getElementById("rectimer").textContent = "0:00";
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+}
+function stopEnregistrement(cancel) {
+  if (!recorder || recorder.state === "inactive") return;
+  recCancelled = !!cancel;
+  try { recorder.stop(); } catch (_) {}
+}
+
+sendBtn.addEventListener("pointerdown", (e) => {
+  if (pendingVoice) return; // envoi au click
+  if (input.value.trim()) return; // sinon on enverra au click
+  if (!window.isSecureContext) {
+    erreur(t("needHttps"), null);
+    return;
+  }
+  recStartX = e.clientX;
+  sendBtn.setPointerCapture && sendBtn.setPointerCapture(e.pointerId);
+  demarrerEnregistrement();
+});
+sendBtn.addEventListener("pointermove", (e) => {
+  if (!recorder || recorder.state !== "recording") return;
+  const dx = e.clientX - recStartX;
+  if (dx < -70) {
+    cancellabel.textContent = "✕ " + t("recCancel");
+    cancelzone.style.background = "rgba(220,38,38,.15)";
+  } else {
+    cancellabel.textContent = t("recCancel");
+    cancelzone.style.background = "";
+  }
+});
+sendBtn.addEventListener("pointerup", (e) => {
+  if (pendingVoice) {
+    const blob = pendingVoice;
+    pendingVoice = null;
+    listenEl.classList.remove("on");
+    majBouton();
+    envoyerAudio(blob);
+    return;
+  }
+  if (input.value.trim()) { envoyerTexte(input.value.trim()); return; }
+  if (!recorder || recorder.state !== "recording") return;
+  const dx = e.clientX - recStartX;
+  stopEnregistrement(dx < -70);
+});
+sendBtn.addEventListener("pointercancel", () => stopEnregistrement(true));
+sendBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* ===== Langue ===== */
+document.getElementById("lang").addEventListener("change", (e) => {
+  lang = e.target.value;
+  appliquerLangue();
+  ajouterSysteme(t("langSwitch"));
+});
+
+/* ===== Init ===== */
+appliquerLangue();
+ajouterBot(t("welcome"));
+majBouton();
+</script>
+</body>
+</html>

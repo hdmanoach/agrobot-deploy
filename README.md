@@ -30,7 +30,7 @@ Mentor : [nom]
 
 | N° | Session | Cas d'usage  |
 |---|---|---|
-| 01 | [Agriculture](01-agriculture/) | [le cas d'usage en une phrase] | |
+| 01 | [Agriculture](01-agriculture/) | Assistant WhatsApp de prix des vivriers au Bénin | |
 
 Ajoutez une ligne à chaque nouvelle session.
 
