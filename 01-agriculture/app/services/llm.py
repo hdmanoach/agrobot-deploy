@@ -18,8 +18,15 @@ from app.db.models import Commune, Produit
 
 logger = logging.getLogger("app.llm")
 
-# Modèle Gemini disponible (les anciens 2.0/2.5 sont retirés pour les nouveaux comptes)
-MODELE_GEMINI = "gemini-3.8-flash"
+# Chaîne de modèles Gemini (les anciens 2.0/2.5 sont retirés ; 3.8-flash
+# subit parfois des pics de charge → repli sur lite / 3.6 / 3.7).
+MODELE_GEMINI = "gemini-3.5-flash-lite"
+MODELES_GEMINI = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+)
 
 # Langues gérées par l'assistant
 LANGUES_CONNUES = ("fr", "fon", "yoruba")
@@ -57,6 +64,45 @@ def _client():
         return None
 
 
+def generer_gemini(client, contents) -> str:
+    """Appelle Gemini en chaîne de modèles (repli si 503 / haute demande).
+
+    Args:
+        client: Client google-genai.
+        contents: Prompt ou liste de parts.
+
+    Returns:
+        Texte de la réponse (strip).
+
+    Raises:
+        RuntimeError: si tous les modèles échouent.
+    """
+    import time
+
+    dernier = ""
+    for modele in MODELES_GEMINI:
+        for tentative in range(2):
+            try:
+                reponse = client.models.generate_content(
+                    model=modele, contents=contents
+                )
+                texte = (reponse.text or "").strip()
+                if texte:
+                    return texte
+                dernier = f"{modele}: réponse vide"
+            except Exception as exc:  # noqa: BLE001
+                dernier = f"{modele}: {str(exc)[:120]}"
+                # 503 / 429 : petite attente puis un dernier essai sur le même modèle
+                bas = dernier.lower()
+                if (
+                    "503" in bas or "429" in bas or "unavailable" in bas
+                ) and tentative == 0:
+                    time.sleep(1.5)
+                    continue
+                break  # modèle suivant
+    raise RuntimeError(dernier or "Gemini indisponible")
+
+
 def _valider(valeur, session: Session, modele) -> str | None:
     """N'accepte que les valeurs réellement en base (anti-hallucination)."""
     if not valeur or not isinstance(valeur, str):
@@ -88,11 +134,7 @@ def extraire_avec_llm(texte: str, session: Session) -> dict | None:
         communes=", ".join(communes),
     )
     try:
-        reponse = client.models.generate_content(
-            model=MODELE_GEMINI,
-            contents=prompt,
-        )
-        brut = (reponse.text or "").strip()
+        brut = generer_gemini(client, prompt)
         # Parfois entouré de ```json … ```
         if brut.startswith("```"):
             brut = brut.strip("`")

@@ -375,6 +375,7 @@ const I18N = {
     chips: ["Prix du soja", "Prix du riz", "Marché le plus proche", "Changer de langue"],
     langSwitch: "Langue : français",
     voiceFail: "Note vocale non envoyée — réessayez.",
+    voiceStt: "Transcription indisponible (service occupé). Réessayez dans un instant, ou envoyez un texte.",
     needHttps: "Micro et GPS nécessitent HTTPS (ngrok) ou localhost.",
     gpsOk: "📍 Position partagée",
     emptyPos: "Je n'ai pas votre position.",
@@ -398,6 +399,7 @@ const I18N = {
     chips: ["Wà àjé soja", "Wà àjé rice", "Marché tó sùn", "Yí oríṣì"],
     langSwitch: "Èdè: fon",
     voiceFail: "A kàn fi ohùn rán — gbè kán.",
+    voiceStt: "A kàn sọ̀wọ́n ohùn — gbè kán lẹ́yìn ìṣẹ́lẹ̀.",
     needHttps: "Ohùn àti GPS ní HTTPS (ngrok) tàbí localhost.",
     emptyPos: "Mi kò ní ipò yín.",
     welcome: "Bɔ̀ wá! Mi ní AgroBot.\nBí wá:\n• Wà àjé soja tó Bohicon\nMi kò ní àjé tí kò sí níbí.",
@@ -420,6 +422,7 @@ const I18N = {
     chips: ["Oje soja", "Oje èsùn", "Ọjà tó súnmọ́", "Àyàmo ìwé"],
     langSwitch: "Èdè: yorùbá",
     voiceFail: "Ohùn kò rán — gbìyànjú.",
+    voiceStt: "Àkọsílẹ̀ ohùn kò sí — gbìyànjú lẹ́ẹ̀kan sí i.",
     needHttps: "Ohùn àti GPS ní HTTPS (ngrok) tàbí localhost.",
     emptyPos: "Mo ní ipò rẹ.",
     welcome: "Báwo! Mo jẹ́ AgroBot.\nBí wá:\n• Oje soja sí Bohicon\nMi kò ní oje àìsí.",
@@ -819,9 +822,14 @@ async function envoyerAudio(blob) {
     majChips();
   } catch (e) {
     cacherTyping();
-    const detail = (e && e.message && e.message !== "HTTP 503")
-      ? String(e.message).slice(0, 160)
-      : t("voiceFail");
+    const brut = (e && e.message) ? String(e.message) : "";
+    // Erreurs STT / API : message court, jamais un dump JSON
+    const stt = /transcription|UNAVAILABLE|503|HF_TOKEN|StopIteration/i.test(brut);
+    const detail = stt
+      ? t("voiceStt")
+      : (brut && brut !== "HTTP 503" && brut.length < 160)
+        ? brut
+        : t("voiceFail");
     erreur(detail, retry);
   } finally {
     busy = false;

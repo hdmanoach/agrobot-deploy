@@ -66,7 +66,7 @@ def detecter_langue(texte: str) -> str:
 def stt(audio: bytes, langue: str | None = None) -> tuple[str, str]:
     """Note vocale → (texte, langue).
 
-    Ordre : Whisper HF (si dispo) → Gemini audio (si clé) → RuntimeError.
+    Ordre : Whisper HF (si dispo) → Gemini audio (chaîne de modèles) → RuntimeError.
     """
     erreurs: list[str] = []
 
@@ -75,10 +75,10 @@ def stt(audio: bytes, langue: str | None = None) -> tuple[str, str]:
         return _stt_hf(audio, langue)
     except Exception as exc:  # noqa: BLE001
         msg = str(exc) or type(exc).__name__
-        erreurs.append(f"HF: {msg[:80]}")
+        erreurs.append(f"HF: {msg[:60]}")
         logger.warning("STT HF indisponible (%s) → fallback Gemini", msg)
 
-    # 2. Gemini audio (même clé que l'extraction) — timeout 20 s
+    # 2. Gemini audio (chaîne lite → 3.6 → 3.7 → 3.8, retries sur 503)
     try:
         return _stt_gemini(audio)
     except Exception as exc:  # noqa: BLE001
@@ -86,10 +86,11 @@ def stt(audio: bytes, langue: str | None = None) -> tuple[str, str]:
         erreurs.append(f"Gemini: {msg[:80]}")
         logger.warning("STT Gemini indisponible : %s", msg)
 
+    # Message court pour l'utilisateur (pas de JSON d'API dans l'UI)
+    logger.warning("STT échec total : %s", " | ".join(erreurs))
     raise RuntimeError(
-        "Transcription indisponible ("
-        + " | ".join(erreurs)
-        + "). Essayez un fichier plus court, ou POST /chat en texte."
+        "Transcription indisponible (service momentanément saturé). "
+        "Réessayez dans un instant, ou envoyez un message texte."
     )
 
 
@@ -117,7 +118,7 @@ def _stt_gemini(audio: bytes) -> tuple[str, str]:
     from google import genai
     from google.genai import types
 
-    from app.services.llm import MODELE_GEMINI
+    from app.services.llm import generer_gemini
 
     # Deviner le mime : WhatsApp envoie de l'ogg, le navigateur du webm/mp4
     mime = "audio/wav"
@@ -133,15 +134,18 @@ def _stt_gemini(audio: bytes) -> tuple[str, str]:
     # Pas de kwarg `timeout` : non supporté par toutes les versions du SDK
     client = genai.Client(api_key=settings.gemini_api_key)
     part = types.Part.from_bytes(data=audio, mime_type=mime)
-    reponse = client.models.generate_content(
-        model=MODELE_GEMINI,
-        contents=[
-            part,
-            "Transcris fidèlement cet audio agricole (français, fon ou yoruba). "
-            "Réponds UNIQUEMENT par la transcription, sans commentaire ni guillemets.",
-        ],
+    texte = (
+        generer_gemini(
+            client,
+            [
+                part,
+                "Transcris fidèlement cet audio agricole (français, fon ou yoruba). "
+                "Réponds UNIQUEMENT par la transcription, sans commentaire ni guillemets.",
+            ],
+        )
+        .strip()
+        .strip('"')
     )
-    texte = (reponse.text or "").strip().strip('"')
     if not texte:
         raise RuntimeError("transcription vide")
     # Détection de langue légère sur le texte transcrit

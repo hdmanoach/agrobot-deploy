@@ -127,18 +127,21 @@ async def chat_voice(
     if len(octets) > _MAX_OCTETS_AUDIO:
         raise HTTPException(413, "Audio trop volumineux (max 5 Mo).")
 
-    # 1. STT (Hugging Face) — échec → message clair, pas de crash
+    # 1. STT — échec → message court, pas de crash ni de JSON d'API
     try:
         from app.services.traduction_voix import stt
 
         transcription, langue = stt(octets)
     except Exception as exc:  # noqa: BLE001
         logger.exception("STT échoué")
-        raise HTTPException(
-            503,
-            f"Transcription indisponible ({exc}). "
-            "Vérifiez HF_TOKEN, ou utilisez POST /chat en texte.",
-        ) from exc
+        detail = str(exc)
+        # Ne jamais exposer le corps d'une erreur d'API externe dans l'UI
+        if "UNAVAILABLE" in detail or "503" in detail or len(detail) > 160:
+            detail = (
+                "Transcription indisponible (service momentanément saturé). "
+                "Réessayez, ou envoyez un message texte via POST /chat."
+            )
+        raise HTTPException(503, detail) from exc
 
     # 2. Orchestrateur complet (même chaîne que WhatsApp)
     # (pas d'oubli de contexte : conversation multi-tours, comme /chat)
