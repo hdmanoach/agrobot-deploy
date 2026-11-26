@@ -11,4 +11,4 @@ venv/
 # Base de données locale
 data/*.db
 *.db
-.history/
+.history/*-journal
