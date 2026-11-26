@@ -48,3 +48,14 @@ def test_ancien_docs_redirige():
     r = client.get("/docs", follow_redirects=False)
     assert r.status_code in (307, 302, 308)
     assert r.headers["location"] == "/api"
+
+
+def test_favicon_agrobot():
+    """Icône d'onglet : route + balise link dans la démo."""
+    r = client.get("/favicon.svg")
+    assert r.status_code == 200
+    assert "image/svg+xml" in r.headers["content-type"]
+    assert b"<svg" in r.content
+    corps = client.get("/demo").text
+    assert 'rel="icon"' in corps
+    assert "/favicon.svg" in corps

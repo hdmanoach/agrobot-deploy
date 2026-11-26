@@ -156,7 +156,10 @@ async def swagger_ui_branded() -> HTMLResponse:
     corps = brut.body
     if isinstance(corps, str):
         corps = corps.encode("utf-8")
-    corps = corps.replace(b"</head>", _CSS_AGROBOT.encode("utf-8") + b"</head>")
+    favicon = b'<link rel="icon" href="/favicon.svg" type="image/svg+xml" />'
+    corps = corps.replace(
+        b"</head>", favicon + _CSS_AGROBOT.encode("utf-8") + b"</head>"
+    )
     return HTMLResponse(content=corps)
 
 
