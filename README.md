@@ -1,4 +1,4 @@
-# [Aigle] · Samedis de l'IA
+# [Eagle] · Samedis de l'IA
 
 > Groupe [n°]
 
