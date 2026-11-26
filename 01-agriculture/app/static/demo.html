@@ -230,35 +230,10 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
   color: #fff; font-size: 20px; flex: none; display: flex;
   align-items: center; justify-content: center;
   min-width: 48px; min-height: 48px; position: relative;
-  touch-action: none; user-select: none;
+  user-select: none;
 }
 #send:disabled { opacity: .5; }
-#send.rec { background: #dc2626; }
-#send.ready-voice { background: #0ea5e9; box-shadow: 0 0 0 3px rgba(14,165,233,.35); }
-#recui {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: conic-gradient(#fff var(--p,0deg), transparent 0);
-  opacity: .35; pointer-events: none; display: none;
-}
-#send.rec #recui { display: block; }
-#rectimer {
-  display: none; position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
-  background: #dc2626; color: #fff; font-size: 12px; font-weight: 700;
-  padding: 4px 10px; border-radius: 12px; white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0,0,0,.25);
-}
-#send.rec #rectimer { display: block; }
-/* Overlay annulation */
-#cancelzone {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 120px;
-  display: none; align-items: flex-end; justify-content: center;
-  padding-bottom: 90px; pointer-events: none; z-index: 20;
-}
-#cancelzone.on { display: flex; }
-#cancelzone span {
-  background: #dc2626; color: #fff; font-size: 13px; font-weight: 600;
-  padding: 8px 14px; border-radius: 16px;
-}
+#send.rec { background: #0ea5e9; box-shadow: 0 0 0 3px rgba(14,165,233,.35); }
 /* ——— Erreurs ——— */
 #errbox {
   display: none; position: absolute; left: 16px; right: 16px; bottom: 72px;
@@ -337,12 +312,8 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
     </div>
     <button id="send" type="button" aria-label="Enregistrer une note vocale">
       <span id="sendicon" aria-hidden="true">🎤</span>
-      <span id="recui"></span>
-      <span id="rectimer">0:00</span>
     </button>
   </div>
-
-  <div id="cancelzone" aria-hidden="true"><span id="cancellabel">Annuler</span></div>
 
   <div id="errbox" role="alertdialog" aria-labelledby="errtext">
     <p id="errtext">Réseau indisponible, réessayez</p>
@@ -371,7 +342,6 @@ const I18N = {
     sysPosFail: "Position refusée ou indisponible.",
     sysErr: "Réseau indisponible, réessayez",
     retry: "Réessayer", close: "Fermer",
-    recCancel: "Glisser à gauche pour annuler",
     chips: ["Prix du soja", "Prix du riz", "Marché le plus proche", "Changer de langue"],
     langSwitch: "Langue : français",
     voiceFail: "Note vocale non envoyée — réessayez.",
@@ -381,7 +351,6 @@ const I18N = {
     emptyPos: "Je n'ai pas votre position.",
     welcome: "Bonjour ! Je suis AgroBot.\nDemandez par exemple :\n• Prix du soja à Bohicon\n• Prix du riz à Cotonou\nJe n'affiche jamais de prix inventé.",
     listen: "Je vous écoute…",
-    readyVoice: "Note vocale prête — appuyez sur ➤ pour envoyer",
     prev: "📈 Prévisions de vente",
     prevEmpty: "Pas encore assez de relevés pour un graphique.",
     prevTitre: "Évolution des prix (FCFA)"
@@ -395,7 +364,6 @@ const I18N = {
     sysPosFail: "A kàn tán ata do nù.",
     sysErr: "Nétɛ̀wò kùnà, gbè kán o",
     retry: "Gbè kán", close: "Tì",
-    recCancel: "Yọ́ sọ́tònú láti pa",
     chips: ["Wà àjé soja", "Wà àjé rice", "Marché tó sùn", "Yí oríṣì"],
     langSwitch: "Èdè: fon",
     voiceFail: "A kàn fi ohùn rán — gbè kán.",
@@ -404,7 +372,6 @@ const I18N = {
     emptyPos: "Mi kò ní ipò yín.",
     welcome: "Bɔ̀ wá! Mi ní AgroBot.\nBí wá:\n• Wà àjé soja tó Bohicon\nMi kò ní àjé tí kò sí níbí.",
     listen: "Mi ń gbọ́…",
-    readyVoice: "Ohùn ti é — kànnù ➤ láti fi rán",
     prev: "📈 Àwọn òwò àkọ́kọ́",
     prevEmpty: "Kò sí data tó púpọ̀ fún àwòrán.",
     prevTitre: "Àwọn òwò (FCFA)"
@@ -418,7 +385,6 @@ const I18N = {
     sysPosFail: "Ipò kò gba.",
     sysErr: "Nẹ́tíwọ́kù kùnà, gbìyànjú lẹ́ẹ̀kan sí i",
     retry: "Gbìyànjú", close: "Tí",
-    recCancel: "Fò sọ́tònú láti fagile",
     chips: ["Oje soja", "Oje èsùn", "Ọjà tó súnmọ́", "Àyàmo ìwé"],
     langSwitch: "Èdè: yorùbá",
     voiceFail: "Ohùn kò rán — gbìyànjú.",
@@ -427,7 +393,6 @@ const I18N = {
     emptyPos: "Mo ní ipò rẹ.",
     welcome: "Báwo! Mo jẹ́ AgroBot.\nBí wá:\n• Oje soja sí Bohicon\nMi kò ní oje àìsí.",
     listen: "Mo ń tẹ̀síwájú…",
-    readyVoice: "Ohùn tiẹ̀ — tẹ ➤ láti fi ránṣẹ́",
     prev: "📈 Àwọn òwò",
     prevEmpty: "Kò sí dátà tó púpọ̀ fún àwòrán.",
     prevTitre: "Ìtẹ̀síwájú òwò (FCFA)"
@@ -446,16 +411,12 @@ const chipsEl = document.getElementById("chips");
 const errbox = document.getElementById("errbox");
 const errtext = document.getElementById("errtext");
 const hiddenAudio = document.getElementById("hiddenAudio");
-const cancelzone = document.getElementById("cancelzone");
-const cancellabel = document.getElementById("cancellabel");
 
 let position = null;          // {latitude, longitude}
 let busy = false;
 let lastAction = null;        // pour Réessayer
-let recorder = null, recChunks = [], recStart = 0, recTimer = null;
-let recCancelled = false, recStartX = 0;
+let recorder = null, recChunks = [], recordingStarting = false;
 let playing = null;           // {el, btn, bars, raf, audio, speed}
-let pendingVoice = null;      // Blob en attente d'envoi (micro → ➤)
 let lastPrix = null;          // {produit, commune} pour le graphique
 
 /* ===== Utilitaires ===== */
@@ -739,7 +700,6 @@ function appliquerLangue() {
   document.getElementById("banner").textContent = t("banner");
   input.placeholder = t("placeholder");
   document.getElementById("daylabel").textContent = t("today");
-  cancellabel.textContent = t("recCancel");
   errtext.textContent = t("sysErr");
   document.getElementById("errretry").textContent = t("retry");
   document.getElementById("errclose").textContent = t("close");
@@ -865,13 +825,13 @@ const listenEl = document.getElementById("listen");
 const listenLabel = document.getElementById("listenlabel");
 
 function majBouton() {
-  if (pendingVoice) {
+  if (recordingStarting || (recorder && recorder.state === "recording")) {
     sendIcon.textContent = "➤";
     sendBtn.setAttribute("aria-label", "Envoyer la note vocale");
-    sendBtn.classList.add("ready-voice");
+    sendBtn.classList.add("rec");
     return;
   }
-  sendBtn.classList.remove("ready-voice");
+  sendBtn.classList.remove("rec");
   const vide = input.value.trim().length === 0;
   sendIcon.textContent = vide ? "🎤" : "➤";
   sendBtn.setAttribute("aria-label",
@@ -895,34 +855,35 @@ function pickMime() {
 }
 
 async function demarrerEnregistrement() {
+  if (recordingStarting || recorder) return;
+  recordingStarting = true;
+  majBouton();
+  let stream = null;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const mime = pickMime();
     recChunks = [];
-    recorder = mime ? new MediaRecorder(stream, { mimeType: mime })
-                    : new MediaRecorder(stream);
-    recCancelled = false;
-    recStart = Date.now();
-    recorder.ondataavailable = (e) => { if (e.data.size) recChunks.push(e.data); };
-    recorder.onstop = () => {
+    const activeRecorder = mime ? new MediaRecorder(stream, { mimeType: mime })
+                                : new MediaRecorder(stream);
+    recorder = activeRecorder;
+    activeRecorder.ondataavailable = (e) => { if (e.data.size) recChunks.push(e.data); };
+    activeRecorder.onstop = () => {
       stream.getTracks().forEach(tr => tr.stop());
+      const blob = new Blob(recChunks, { type: activeRecorder.mimeType || "audio/webm" });
+      recorder = null;
+      recordingStarting = false;
       stopRecUI();
-      if (recCancelled) return;
-      const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
-      if (blob.size > 0) {
-        // Pas d'envoi auto : on attend le clic sur ➤
-        pendingVoice = blob;
-        listenLabel.textContent = t("readyVoice");
-        listenEl.classList.add("on");
-        majBouton();
-        setTimeout(() => {
-          if (pendingVoice) listenEl.classList.remove("on");
-        }, 4000);
-      }
+      if (blob.size > 0) envoyerAudio(blob);
     };
-    recorder.start();
+    activeRecorder.start();
+    recordingStarting = false;
     startRecUI();
+    majBouton();
   } catch (err) {
+    if (stream) stream.getTracks().forEach(tr => tr.stop());
+    recordingStarting = false;
+    recorder = null;
+    stopRecUI();
     const detail = (err && err.name === "NotAllowedError")
       ? t("needHttps")
       : t("voiceFail");
@@ -930,71 +891,30 @@ async function demarrerEnregistrement() {
   }
 }
 function startRecUI() {
-  sendBtn.classList.add("rec");
-  sendIcon.textContent = "■";
-  cancelzone.classList.add("on");
-  cancellabel.textContent = t("recCancel");
   listenLabel.textContent = t("listen");
   listenEl.classList.add("on");
-  recTimer = setInterval(() => {
-    const s = Math.floor((Date.now() - recStart) / 1000);
-    document.getElementById("rectimer").textContent = dureeFmt(s);
-    const deg = Math.min(360, s * 12); // 30 s max visuel
-    document.getElementById("recui").style.setProperty("--p", deg + "deg");
-  }, 250);
 }
 function stopRecUI() {
-  sendBtn.classList.remove("rec");
   listenEl.classList.remove("on");
   majBouton();
-  cancelzone.classList.remove("on");
-  document.getElementById("rectimer").textContent = "0:00";
-  if (recTimer) { clearInterval(recTimer); recTimer = null; }
-}
-function stopEnregistrement(cancel) {
-  if (!recorder || recorder.state === "inactive") return;
-  recCancelled = !!cancel;
-  try { recorder.stop(); } catch (_) {}
 }
 
-sendBtn.addEventListener("pointerdown", (e) => {
-  if (pendingVoice) return; // envoi au click
-  if (input.value.trim()) return; // sinon on enverra au click
+sendBtn.addEventListener("click", () => {
+  if (recordingStarting) return;
+  if (recorder && recorder.state === "recording") {
+    recorder.stop();
+    return;
+  }
+  if (input.value.trim()) {
+    envoyerTexte(input.value.trim());
+    return;
+  }
   if (!window.isSecureContext) {
     erreur(t("needHttps"), null);
     return;
   }
-  recStartX = e.clientX;
-  sendBtn.setPointerCapture && sendBtn.setPointerCapture(e.pointerId);
   demarrerEnregistrement();
 });
-sendBtn.addEventListener("pointermove", (e) => {
-  if (!recorder || recorder.state !== "recording") return;
-  const dx = e.clientX - recStartX;
-  if (dx < -70) {
-    cancellabel.textContent = "✕ " + t("recCancel");
-    cancelzone.style.background = "rgba(220,38,38,.15)";
-  } else {
-    cancellabel.textContent = t("recCancel");
-    cancelzone.style.background = "";
-  }
-});
-sendBtn.addEventListener("pointerup", (e) => {
-  if (pendingVoice) {
-    const blob = pendingVoice;
-    pendingVoice = null;
-    listenEl.classList.remove("on");
-    majBouton();
-    envoyerAudio(blob);
-    return;
-  }
-  if (input.value.trim()) { envoyerTexte(input.value.trim()); return; }
-  if (!recorder || recorder.state !== "recording") return;
-  const dx = e.clientX - recStartX;
-  stopEnregistrement(dx < -70);
-});
-sendBtn.addEventListener("pointercancel", () => stopEnregistrement(true));
-sendBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 
 /* ===== Langue ===== */
 document.getElementById("lang").addEventListener("change", (e) => {
