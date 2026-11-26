@@ -1,6 +1,6 @@
 # [Eagle] · Samedis de l'IA
 
-> Groupe [n°]
+> Groupe n° 5
 
 ## Un seul dépôt pour les six mois
 
