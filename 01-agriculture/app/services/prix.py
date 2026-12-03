@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.models import Commune, Marche, Produit, RelevePrix
+from app.observability.trace import etape
 from app.services.geoloc import haversine_km
 
 
@@ -40,6 +41,7 @@ def coordonnees_commune(session: Session, nom: str) -> tuple[float, float] | Non
     return None
 
 
+@etape("PRIX_BASE", service="base", data_arg="produit_texte", data_type="texte")
 def releves_pour_produit(
     session: Session,
     produit_texte: str,

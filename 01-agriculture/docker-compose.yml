@@ -1,0 +1,62 @@
+# AgroBot — API + service IA en local (Option B : ici pour les modèles,
+# Render pour l'API publique ; ce compose sert aux tests de bout en bout).
+#
+#   export SERVICE_IA_CLE=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+#   docker compose up --build
+#
+#   API     → http://localhost:8000/demo  et  /docs
+#   service → http://localhost:7860/health   (interne : http://service-ia:7860)
+
+services:
+  service-ia:
+    build: ./service-ia
+    ports:
+      - "7860:7860"
+    environment:
+      SERVICE_IA_CLE: ${SERVICE_IA_CLE:?définir SERVICE_IA_CLE (voir .env.example)}
+      AI_MAX_CONCURRENT: "1"
+      REQUETES_PAR_MINUTE: "120"
+      # Charge les 7 modèles en tâche de fond au démarrage (~10 Go, non
+      # bloquant : /health reste réceptif pendant le chargement)
+      PRECHAUFFER_DEMARRAGE: "true"
+      # 8 cores dispo : le bridage à 1 thread rendait TTS/traduction/ASR
+      # ~3× plus lents (TTS fon 14 s → ~5 s). 4 threads : concurrence=1
+      # → aucun conflit, le gain est direct sur la latence perçue.
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+    healthcheck:
+      # Code sans ESPACE : le CLI compose re-découpe les éléments sur les
+      # espaces (constaté avec podman) — ce code y est donc immunisé.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "__import__('urllib.request').request.urlopen('http://127.0.0.1:7860/health',timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    # ~10 Go de RAM une fois les modèles chargés (lazy)
+    mem_limit: 12g
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+      # L'API rejoint le service sur le réseau interne (pas d'URL publique)
+      AI_SERVICE_URL: http://service-ia:7860
+      AI_SERVICE_KEY: ${SERVICE_IA_CLE:?définir SERVICE_IA_CLE}
+      DATABASE_URL: sqlite:////tmp/agrobot.db
+      EXTRACTION_MODE: ${EXTRACTION_MODE:-mots-cles}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      HF_TOKEN: ${HF_TOKEN:-}
+    depends_on:
+      service-ia:
+        condition: service_healthy
+    restart: unless-stopped

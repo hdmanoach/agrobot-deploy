@@ -7,6 +7,7 @@ avec date et source. Sans donnée → message honnête, aucun prix affiché.
 from datetime import date
 
 from app.db.models import RelevePrix
+from app.i18n import fr
 
 
 def est_ancien(releve: RelevePrix, aujourdhui: date, delai_jours: int = 7) -> bool:
@@ -30,11 +31,7 @@ def texte_comparatif(
     jour = aujourdhui or date.today()
 
     if not releves:
-        return (
-            f"Aucun prix disponible pour « {produit} » : "
-            "aucun relevé en base pour cette recherche. "
-            "Je n'affiche aucun prix inventé."
-        )
+        return fr.aucun_prix(produit)
 
     # Un prix par marché : la liste est déjà triée du plus récent au plus ancien,
     # la première occurrence de chaque marché est donc le bon relevé.
@@ -42,28 +39,28 @@ def texte_comparatif(
     for releve in releves:
         prix_par_marche.setdefault(releve.marche_id, releve)
 
-    lignes = [f"Comparatif des prix — {produit}"]
+    lignes = [fr.titre_comparatif(produit)]
     nb_anciens = 0
     for releve in prix_par_marche.values():
-        mention = ""
-        if est_ancien(releve, jour, delai_jours):
-            mention = " — ANCIEN relevé"
+        ancien = est_ancien(releve, jour, delai_jours)
+        if ancien:
             nb_anciens += 1
         lignes.append(
-            f"• {releve.marche.nom} : {releve.prix_fcfa:g} FCFA/{releve.unite} — "
-            f"relevé du {releve.date_releve.strftime('%d/%m/%Y')} — "
-            f"source {releve.source}{mention}"
+            fr.ligne_prix(
+                releve.marche.nom,
+                releve.prix_fcfa,
+                releve.unite,
+                releve.date_releve,
+                releve.source,
+                ancien,
+            )
         )
 
     if marche_proche_nom:
-        distance = f" ({distance_km:.1f} km)" if distance_km is not None else ""
-        lignes.append(f"Marché le plus proche : {marche_proche_nom}{distance}.")
+        lignes.append(fr.marche_le_plus_proche(marche_proche_nom, distance_km))
 
     if nb_anciens:
-        lignes.append(
-            f"Attention : {nb_anciens} relevé(s) ont plus de {delai_jours} jours, "
-            "les prix ont pu changer."
-        )
+        lignes.append(fr.avertissement_prix_anciens(nb_anciens, delai_jours))
 
     lignes.append("Prix issus de la base uniquement — aucune valeur inventée.")
     return "\n".join(lignes)

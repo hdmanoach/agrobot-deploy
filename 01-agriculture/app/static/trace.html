@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgroBot — Traces</title>
+  <style>
+    :root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+    body { margin: 0 auto; padding: 20px; max-width: 1200px; background: #f3f6f5; color: #17211f; }
+    h1, h2 { color: #08745f; }
+    button, a { cursor: pointer; }
+    button { border: 1px solid #a8c8bf; border-radius: 6px; background: white; padding: 7px 10px; }
+    a { color: #08745f; }
+    .actions { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 12px; }
+    .card, .panel { background: white; border: 1px solid #d5e0dc; border-radius: 8px; padding: 12px; }
+    .panel { margin-top: 16px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #d5e0dc; padding: 8px; text-align: left; vertical-align: top; }
+    th { white-space: nowrap; }
+    .muted { color: #667781; }
+    .ok { color: #16803c; } .retry, .repli { color: #b45309; }
+    .erreur, .timeout { color: #b91c1c; } .ignore { color: #667781; }
+    .trace-id { font: 12px ui-monospace, monospace; overflow-wrap: anywhere; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #101a18; color: #e7efec; }
+      .card, .panel, button { background: #1c2925; color: inherit; border-color: #3b5149; }
+      h1, h2, a { color: #70d7ba; }
+      th, td { border-color: #3b5149; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Traces AgroBot</h1>
+  <p class="muted">Données techniques expurgées. Les contenus texte ne sont visibles que si TRACE_LOG_CONTENT est activé.</p>
+  <div class="actions">
+    <button id="refresh" type="button">Actualiser</button>
+    <a href="/trace/api/export.csv">Exporter CSV</a>
+    <span id="state" class="muted" role="status"></span>
+  </div>
+  <div id="counters" class="cards"></div>
+  <section class="panel">
+    <h2>Messages récents</h2>
+    <table>
+      <thead><tr><th>Heure</th><th>Canal</th><th>Type</th><th>Langue</th><th>État / étape en échec</th><th>Trace</th></tr></thead>
+      <tbody id="recent"></tbody>
+    </table>
+  </section>
+  <section class="panel" id="detail" hidden>
+    <h2>Détail de la trace</h2>
+    <p id="summary"></p>
+    <table>
+      <thead><tr><th>Ordre / étape</th><th>Service / sens / hôte</th><th>Données</th><th>Durée</th><th>État</th></tr></thead>
+      <tbody id="events"></tbody>
+    </table>
+  </section>
+  <script>
+    "use strict";
+    const state = document.getElementById("state");
+    const elapsed = (value) => value ? new Date(value).toLocaleString("fr-FR") : "—";
+    async function getJson(url) {
+      const response = await fetch(url, { credentials: "same-origin" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }
+    function renderCounters(data) {
+      const target = document.getElementById("counters");
+      target.replaceChildren();
+      for (const [period, services] of Object.entries(data)) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const title = document.createElement("strong");
+        title.textContent = period === "minute" ? "Dernière minute" : "Dernières 24 h";
+        card.append(title);
+        for (const [service, counts] of Object.entries(services)) {
+          const line = document.createElement("p");
+          line.textContent = `${service}: ${counts.requests} requêtes, ${counts.failures} échecs, ${counts.retries} retries`;
+          card.append(line);
+        }
+        target.append(card);
+      }
+    }
+    function renderRecent(rows) {
+      const body = document.getElementById("recent");
+      body.replaceChildren();
+      for (const trace of rows) {
+        const row = document.createElement("tr");
+        const values = [
+          elapsed(trace.started_at), trace.channel, trace.message_type,
+          trace.language || "—",
+          trace.failed ? `Échec : ${trace.failed_stage || "étape inconnue"}` : "OK",
+          trace.trace_id
+        ];
+        values.forEach((value, index) => {
+          const cell = document.createElement("td");
+          if (index === 5) {
+            const button = document.createElement("button");
+            button.className = "trace-id";
+            button.textContent = value;
+            button.addEventListener("click", () => loadDetail(trace.trace_id));
+            cell.append(button);
+          } else {
+            cell.textContent = value;
+            if (index === 4) cell.className = trace.failed ? "erreur" : "ok";
+          }
+          row.append(cell);
+        });
+        body.append(row);
+      }
+    }
+    async function loadDetail(traceId) {
+      const data = await getJson("/trace/api/traces/" + encodeURIComponent(traceId));
+      const counters = data.counters;
+      document.getElementById("summary").textContent =
+        `${counters.outbound_total} sorties (${Object.entries(counters.outbound_by_service).map(([k,v]) => `${k}: ${v}`).join(", ") || "aucun service"}); ` +
+        `${counters.failures} échecs; ${counters.retries} retries; ${counters.duration_total_ms} ms cumulées.`;
+      const body = document.getElementById("events");
+      body.replaceChildren();
+      for (const event of data.events) {
+        const row = document.createElement("tr");
+        const flow = event.direction === "sortant"
+          ? `sortant → ${event.host || "hôte non précisé"} → retour`
+          : event.direction;
+        const fields = [
+          `${event.order}. ${event.stage}`,
+          `${event.service} · ${flow}`,
+          `${event.data_type} · ${event.size_bytes ?? "—"} octets${event.mime_type ? " · " + event.mime_type : ""}${event.attempt > 1 ? " · tentative " + event.attempt : ""}`,
+          `${event.duration_ms} ms`,
+          `${event.status}${event.http_status ? " · HTTP " + event.http_status : ""}${event.cause ? " · " + event.cause : ""}`
+        ];
+        fields.forEach((value, index) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (index === 4) {
+            cell.className = event.status === "ok"
+              ? "ok"
+              : event.status === "ignoré" ? "ignore" : event.status;
+          }
+          row.append(cell);
+        });
+        body.append(row);
+      }
+      document.getElementById("detail").hidden = false;
+    }
+    async function refresh() {
+      state.textContent = "Chargement…";
+      try {
+        const [recent, counters] = await Promise.all([
+          getJson("/trace/api/recent"), getJson("/trace/api/counters")
+        ]);
+        renderRecent(recent);
+        renderCounters(counters);
+        state.textContent = "Mis à jour";
+      } catch (error) {
+        state.textContent = "Erreur de chargement : " + error.message;
+      }
+    }
+    document.getElementById("refresh").addEventListener("click", refresh);
+    refresh();
+  </script>
+</body>
+</html>

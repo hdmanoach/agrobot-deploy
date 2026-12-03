@@ -19,6 +19,21 @@ def test_demo_200_et_agrobot():
         assert morceau in corps, f"manquant : {morceau}"
 
 
+def test_note_vocale_enregistrement_puis_envoi_au_clic():
+    corps = client.get("/demo").text
+    assert 'sendBtn.addEventListener("click"' in corps
+    assert 'if (recorder && recorder.state === "recording")' in corps
+    assert "if (blob.size > 0) envoyerAudio(blob)" in corps
+    assert "pointerdown" not in corps
+    assert "pointerup" not in corps
+
+
+def test_puce_marche_proche_n_envoie_pas_une_demande_de_prix():
+    corps = client.get("/demo").text
+    assert '"Marché le plus proche": "Marché le plus proche"' in corps
+    assert '"Marché le plus proche": "prix soja Bohicon"' not in corps
+
+
 def test_demo_sans_ressource_distante():
     """Aucune police / image / JS externe (usage 2G + hors ligne)."""
     corps = client.get("/demo").text

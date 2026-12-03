@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR, settings
 from app.db.models import Commune, Marche, Produit, RelevePrix
+from app.observability.http import ExternalCall, get_http_client, observed_http_request
 from app.services.prix import normaliser
 
 logger = logging.getLogger("app.agroflux")
@@ -64,14 +65,22 @@ def scraper_referentiel(client: httpx.Client | None = None) -> dict:
     Chaque marché  : {"id_marche", "nom", "nom_region"}
     """
     url = f"{settings.agroflux_base_url.rstrip('/')}/donnees"
-    proprio = client is None
-    cli = client or httpx.Client(timeout=30.0, follow_redirects=True)
-    try:
-        reponse = cli.get(url, headers={"User-Agent": "AgroFlux-PoC/1.0"})
-        reponse.raise_for_status()
-    finally:
-        if proprio:
-            cli.close()
+    cli = client or get_http_client()
+    reponse = observed_http_request(
+        cli,
+        "GET",
+        url,
+        call=ExternalCall(
+            stage="AGROFLUX_REFERENTIEL",
+            service="agroflux",
+            host=url,
+            data_type="json",
+        ),
+        headers={"User-Agent": "AgroFlux-PoC/1.0"},
+        timeout=30.0,
+        follow_redirects=True,
+    )
+    reponse.raise_for_status()
 
     data = _extraire_data_page(reponse.text)
     props = data.get("props", {})
@@ -133,19 +142,25 @@ def _en_tetes_api() -> dict:
 
 def _get_json(url: str, params: dict | None = None, client: httpx.Client | None = None):
     """GET JSON avec clé Bearer — seul point d'entrée réseau de l'API."""
-    proprio = client is None
-    cli = client or httpx.Client(timeout=30.0)
-    try:
-        reponse = cli.get(url, params=params, headers=_en_tetes_api())
-        if reponse.status_code == 401:
-            raise AgrofluxError(
-                "Clé AgroFlux refusée (401). Vérifiez AGROFLUX_API_KEY."
-            )
-        reponse.raise_for_status()
-        return reponse.json()
-    finally:
-        if proprio:
-            cli.close()
+    cli = client or get_http_client()
+    reponse = observed_http_request(
+        cli,
+        "GET",
+        url,
+        call=ExternalCall(
+            stage="AGROFLUX_PRIX",
+            service="agroflux",
+            host=url,
+            data_type="json",
+        ),
+        params=params,
+        headers=_en_tetes_api(),
+        timeout=30.0,
+    )
+    if reponse.status_code == 401:
+        raise AgrofluxError("Clé AgroFlux refusée (401). Vérifiez AGROFLUX_API_KEY.")
+    reponse.raise_for_status()
+    return reponse.json()
 
 
 def _pages_items(

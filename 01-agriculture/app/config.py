@@ -46,5 +46,24 @@ class Settings(BaseSettings):
     # Clé gratuite demandée sur /api/access — sans clé : référentiel seul
     agroflux_api_key: str = ""
 
+    # Traces de démonstration — les contenus texte restent désactivés par défaut.
+    trace_token: str = ""
+    trace_retention_days: int = 7
+    trace_log_content: bool = False
+    gemini_rpm_max: int = 15
+    hf_req_jour_max: int = 1000
+
+    # Service IA local (STT / traduction / TTS hors ligne) — Option B
+    # URL publique du tunnel cloudflared ; vide = service désactivé (repli HF/Gemini)
+    ai_service_url: str = ""
+    ai_service_key: str = ""
+    # 90 s : le 1er appel STT charge le modèle à froid (>30 s sous charge disque)
+    ai_timeout_s: float = 90.0
+    ai_retries: int = 1
+    # Après un échec définitif, on n'appelle plus le service pendant N secondes
+    ai_disjoncteur_s: float = 60.0
+    # Précharger les modèles au démarrage de l'API (POST /admin/prechauffer)
+    ai_prechauffer: bool = False
+
 
 settings = Settings()

@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.models import Commune, Produit
+from app.observability.http import service_call
+from app.observability.trace import exception_details, ignorer_etape
 
 logger = logging.getLogger("app.llm")
 
@@ -64,7 +66,14 @@ def _client():
         return None
 
 
-def generer_gemini(client, contents) -> str:
+def generer_gemini(
+    client,
+    contents,
+    *,
+    data_type: str = "texte",
+    size_bytes: int | None = None,
+    language: str | None = None,
+) -> str:
     """Appelle Gemini en chaîne de modèles (repli si 503 / haute demande).
 
     Args:
@@ -77,29 +86,33 @@ def generer_gemini(client, contents) -> str:
     Raises:
         RuntimeError: si tous les modèles échouent.
     """
-    import time
-
     dernier = ""
     for modele in MODELES_GEMINI:
-        for tentative in range(2):
-            try:
-                reponse = client.models.generate_content(
-                    model=modele, contents=contents
+        try:
+            if size_bytes is None:
+                size_bytes = (
+                    len(contents.encode("utf-8")) if isinstance(contents, str) else None
                 )
-                texte = (reponse.text or "").strip()
-                if texte:
-                    return texte
-                dernier = f"{modele}: réponse vide"
-            except Exception as exc:  # noqa: BLE001
-                dernier = f"{modele}: {str(exc)[:120]}"
-                # 503 / 429 : petite attente puis un dernier essai sur le même modèle
-                bas = dernier.lower()
-                if (
-                    "503" in bas or "429" in bas or "unavailable" in bas
-                ) and tentative == 0:
-                    time.sleep(1.5)
-                    continue
-                break  # modèle suivant
+            reponse = service_call(
+                lambda: client.models.generate_content(model=modele, contents=contents),
+                stage="GEMINI",
+                service="gemini",
+                host="generativelanguage.googleapis.com",
+                data_type=data_type,
+                size_bytes=size_bytes,
+                language=language,
+                model=modele,
+                retries=1,
+                retry_http_statuses=frozenset({429, 503}),
+                retry_delay=1.5,
+            )
+            texte = (reponse.text or "").strip()
+            if texte:
+                return texte
+            dernier = f"{modele}: réponse vide"
+        except Exception as exc:  # noqa: BLE001
+            _, _, cause = exception_details(exc)
+            dernier = f"{modele}: {cause}"
     raise RuntimeError(dernier or "Gemini indisponible")
 
 
@@ -121,11 +134,25 @@ def extraire_avec_llm(texte: str, session: Session) -> dict | None:
     """
     client = _client()
     if client is None:
+        ignorer_etape(
+            "GEMINI",
+            "GEMINI_API_KEY_absente_ou_client_indisponible",
+            service="gemini",
+            data_type="texte",
+            size_bytes=len(texte.encode("utf-8")),
+        )
         return None
 
     produits = [p.nom for p in session.scalars(select(Produit)).all()]
     communes = [c.nom for c in session.scalars(select(Commune)).all()]
     if not produits or not communes:
+        ignorer_etape(
+            "GEMINI",
+            "base_sans_produit_ou_commune",
+            service="gemini",
+            data_type="texte",
+            size_bytes=len(texte.encode("utf-8")),
+        )
         return None
 
     prompt = _PROMPT.format(
