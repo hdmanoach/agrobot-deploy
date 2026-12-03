@@ -14,10 +14,9 @@ services:
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
     envVars:
-      # SQLite éphémérique sur le disque Render — le seed relance à chaque boot si vide.
-      # Pour persister : mettre DATABASE_URL vers Supabase (voir README).
+      # URL du pooler Supabase (port 6543) ; valeur secrète saisie dans Render.
       - key: DATABASE_URL
-        value: sqlite:////tmp/agrobot.db
+        sync: false
       # Démo stable sans dépendre du quota Gemini free
       - key: EXTRACTION_MODE
         value: mots-cles
@@ -27,8 +26,17 @@ services:
         value: "7"
       - key: WHATSAPP_VERIFY_TOKEN
         value: poc-verify
+      # Service IA local (Docker) exposé par un tunnel cloudflared.
+      # URL publique : `cloudflared tunnel --url http://localhost:7860`
+      # puis copier l'URL https://*.trycloudflare.com ici (elle change à chaque
+      # redémarrage du tunnel — la recoller dans le dashboard Render).
+      - key: AI_SERVICE_URL
+        sync: false
+      # Même valeur que SERVICE_IA_CLE du docker-compose local
+      - key: AI_SERVICE_KEY
+        sync: false
       # Secrets à saisir dans le dashboard Render (Environment) :
-      #   GEMINI_API_KEY, HF_TOKEN, AGROFLUX_API_KEY,
+      #   DATABASE_URL, GEMINI_API_KEY, HF_TOKEN, AGROFLUX_API_KEY,
       #   WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET
       - key: GEMINI_API_KEY
         sync: false

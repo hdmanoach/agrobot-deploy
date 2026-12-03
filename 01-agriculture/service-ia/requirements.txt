@@ -1,0 +1,22 @@
+# Service IA — dépendances (CPU uniquement)
+# Fiche 1 : squelette
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic-settings>=2.6.0
+# Upload des notes vocales (File/UploadFile)
+python-multipart>=0.0.9
+
+# Tests
+pytest>=8.3.0
+httpx>=0.28.0
+
+# Fiches 2-3 : inference (installées aussi localement pour les tests)
+# Le Dockerfile fige les versions et force les wheels CPU (voir README)
+torch>=2.4.0
+transformers>=4.44.0
+sentencepiece>=0.2.0
+soundfile>=0.12.1
+ctranslate2>=4.0.0
+huggingface_hub>=0.28.0
+# TTS français rapide (siwis-medium, ~0,5 s sur CPU ; modèle télécharge au build)
+piper-tts>=1.3.0

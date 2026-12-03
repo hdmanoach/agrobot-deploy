@@ -16,9 +16,15 @@ et perd du revenu.
 ## Ce que fait la solution
 
 1. **API REST** — `GET /prix?produit=soja&commune=Bohicon` : comparatif date + source.
-2. **Démo WhatsApp-like** — `GET /demo` : chat texte/voix, sélecteur FR/fon/yoruba, GPS, prévisions.
+2. **Démo WhatsApp-like** — `GET /demo` : chat texte/voix, sélecteur
+   FR/fon/yoruba, GPS, prévisions et 5 marchés les plus proches après partage
+   de position.
 3. **Canaux** — webhook Meta WhatsApp Cloud API (texte + audio) + repli Twilio sandbox.
 4. **Orchestrateur multilingue** — STT → extraction → prix en base → TTS, chaque maillon dégrade proprement.
+
+L'adaptateur français se trouve dans `app/i18n/fr.py` (messages, reconnaissance
+locale, rendu des comparatifs et phrasage vocal). L'extraction, la consultation
+des prix et les règles métier restent partagées entre les langues.
 
 **Règle absolue : aucun prix n'est inventé.** Tous les prix viennent de la base,
 avec leur date et leur source (`DONNEES_TEST` ou `AGROFLUX`). Le LLM ne sert
@@ -60,9 +66,38 @@ python -m pytest -v
 | `AGROFLUX_API_KEY` | Clé gratuite AgroFlux (`/api/access`) | Import des prix réels |
 | `AGROFLUX_BASE_URL` | `https://agrofluxdata.com` (défaut) | Scraping / API |
 | `DATABASE_URL` | SQLite local ou Supabase pooler (port 6543) | Persistance |
+| `TRACE_TOKEN` | Secret HTTP Basic (utilisateur `trace`) | Page de traces `/trace` |
+| `TRACE_RETENTION_DAYS` | Durée de conservation (7 par défaut) | Traces |
+| `TRACE_LOG_CONTENT` | `false` par défaut; texte tronqué à 80 caractères si activé | Confidentialité |
+| `GEMINI_RPM_MAX` | Seuil d'alerte par minute (15 par défaut; 0 désactive) | Quotas observés |
+| `HF_REQ_JOUR_MAX` | Seuil d'alerte par jour (1000 par défaut; 0 désactive) | Quotas observés |
 
 Sans clé, tout fonctionne en dégradation douce : mots-clés français, texte
 seulement, canal console (réponses dans les logs).
+
+## Données qui quittent l'application
+
+- **Hugging Face Inference API** : les notes vocales sont envoyées à Whisper
+  (ASR); le texte non reconnu localement comme français peut être envoyé au
+  classifieur de langue et à NLLB
+  (yoruba/français); le texte de réponse est envoyé à MMS-TTS pour générer
+  l'audio en fon ou yoruba. Les étapes inutiles ou non prises en charge sont
+  tracées comme ignorées.
+- **Google Gemini** : reçoit l'audio uniquement si la transcription Hugging Face
+  échoue. Pour l'extraction complexe, il reçoit le message texte et les listes
+  locales de produits et communes; le mode mots-clés évite cet appel.
+- **AgroFlux** : la synchronisation explicite récupère le référentiel public et,
+  si une clé est configurée, les derniers prix. Aucun contenu de conversation
+  n'est transmis; les messages de chat consultent les données déjà en base.
+- **Meta WhatsApp et Twilio** : inactifs dans la démo `/demo`. Si un webhook est
+  configuré ultérieurement, les services reçoivent les messages et médias
+  nécessaires à la livraison/réponse.
+
+Les traces n'enregistrent jamais les octets audio, clés, jetons ou URL complètes.
+Le contenu texte est désactivé par défaut (`TRACE_LOG_CONTENT=false`); lorsqu'il
+est activé, il est tronqué et les secrets, numéros et URL sont masqués.
+`/demo?debug=1` affiche la chronologie technique; `/trace` requiert
+`TRACE_TOKEN` via HTTP Basic (utilisateur `trace`).
 
 ### Exemple de requête REST
 
@@ -122,12 +157,17 @@ Schéma versionné dans `alembic/versions/` (4 tables : `produits`, `communes`,
 
 > Supabase : utiliser l'**URL du pooler** (port **6543**), pas le port 5432.
 
+Sur Render, saisir cette URL dans `DATABASE_URL` (Environment) : le
+`render.yaml` déclare volontairement cette variable comme secrète (`sync: false`).
+Le `.env` local n'est pas transmis à Render.
+
 ## Structure
 
 ```
 app/                # code de la solution (contrôlé par Quality Guard)
   channels/         # base + meta (texte/audio) + twilio + console
-  i18n/messages.py  # messages fixes fr (fon/yoruba prêts à remplir)
+  i18n/fr.py        # adaptateur français : messages et rendu des réponses
+  i18n/messages.py  # catalogue commun, repli sur le français
   routes/           # prix, health, webhook, chat, demo
   services/         # prix, geoloc, comparatif, extraction, llm,
                     # traduction_voix, orchestrateur, agroflux

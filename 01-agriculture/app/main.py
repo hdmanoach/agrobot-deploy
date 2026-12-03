@@ -6,6 +6,7 @@ Démo (accueil) : /  → /demo  ·  Docs : /api
 """
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -15,7 +16,9 @@ from fastapi.openapi.docs import (
 )
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.routes import chat, demo, health, prix, webhook
+from app.config import settings
+from app.observability.trace import DemoTraceMiddleware
+from app.routes import chat, demo, health, prix, trace, webhook
 
 logger = logging.getLogger("app.main")
 
@@ -41,7 +44,22 @@ async def lifespan(app: FastAPI):
                 logger.info("Base déjà amorcée (%s communes)", nb)
     except Exception:  # noqa: BLE001 — ne bloque jamais le démarrage
         logger.exception("Seed au démarrage échoué (on continue)")
-    yield
+    if settings.ai_prechauffer and settings.ai_service_url:
+        # Chargement des modèles en tâche de fond (jusqu'à ~10 min)
+        from app.services import ia_client
+
+        threading.Thread(
+            target=ia_client.prechauffer, daemon=True, name="prechauffer-ia"
+        ).start()
+        logger.info("Préchauffage du service IA demandé (%s)", settings.ai_service_url)
+    try:
+        yield
+    finally:
+        from app.observability.http import close_http_client
+        from app.services import ia_client
+
+        close_http_client()
+        ia_client.fermer_client()
 
 
 # Ordre + libellés des sections dans /docs
@@ -129,8 +147,10 @@ app = FastAPI(
     },
 )
 
+app.add_middleware(DemoTraceMiddleware)
 app.include_router(demo.router)
 app.include_router(chat.router)
+app.include_router(trace.router)
 app.include_router(prix.router)
 app.include_router(webhook.router)
 app.include_router(health.router)

@@ -186,7 +186,7 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
 .voice .spd:hover { background: rgba(0,0,0,.06); }
 /* ——— Réponses rapides ——— */
 #chips {
-  display: flex; gap: 8px; overflow-x: auto; padding: 6px 12px 8px;
+  display: flex; gap: 8px; padding: 6px 12px 8px;
   flex: none; scrollbar-width: none;
 }
 #chips::-webkit-scrollbar { display: none; }
@@ -276,6 +276,30 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
 .chart-wrap .titre { font-size: 12px; font-weight: 700; color: var(--txt); margin-bottom: 4px; }
 .chart-wrap svg { width: 100%; height: auto; display: block; }
 .chart-wrap .vide { font-size: 12px; color: var(--txt2); padding: 8px 4px; }
+#trace-debug {
+  position: absolute; z-index: 40; left: 8px; right: 8px; bottom: 132px;
+  max-height: 52vh; overflow: auto; background: var(--recv); color: var(--txt);
+  border: 1px solid var(--divider); border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.28); font-size: 12px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+#trace-debug summary {
+  cursor: pointer; padding: 9px 12px; font-weight: 700;
+  background: rgba(0,128,105,.1); border-radius: 10px 10px 0 0;
+  user-select: none; list-style: none; display: flex; align-items: center; gap: 6px;
+}
+#trace-debug summary::before { content: "🔎"; }
+#trace-summary { padding: 7px 12px 6px; font-size: 11.5px; line-height: 1.6; border-bottom: 1px solid var(--divider); }
+#trace-events { padding: 6px 8px 10px; }
+.trace-event { margin: 5px 0; padding: 7px 9px; border-left: 4px solid #87939a; border-radius: 0 6px 6px 0; background: rgba(0,0,0,.03); line-height: 1.5; }
+.trace-event.ok { border-color: #16a34a; }
+.trace-event.slow, .trace-event.retry, .trace-event.repli { border-color: #f59e0b; background: rgba(245,158,11,.06); }
+.trace-event.error { border-color: #dc2626; background: rgba(220,38,38,.06); }
+.trace-event.timeout { border-color: #dc2626; background: rgba(220,38,38,.04); }
+.trace-event.ignored { border-color: #94a3b8; opacity: .65; }
+.trace-bar { height: 3px; margin-top: 5px; background: #16a34a; border-radius: 2px; transition: width .3s; }
+.trace-event.slow .trace-bar, .trace-event.retry .trace-bar, .trace-event.repli .trace-bar { background: #f59e0b; }
+.trace-event.error .trace-bar, .trace-event.timeout .trace-bar { background: #dc2626; }
 </style>
 </head>
 <body>
@@ -300,6 +324,12 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
   <main id="thread" role="log" aria-live="polite" aria-relevant="additions">
     <div id="daysep"><span id="daylabel">Aujourd'hui</span></div>
   </main>
+
+  <details id="trace-debug" hidden>
+    <summary>Trace du dernier message</summary>
+    <div id="trace-summary" aria-live="polite"></div>
+    <div id="trace-events"></div>
+  </details>
 
   <div id="chips" role="group" aria-label="Réponses rapides"></div>
 
@@ -570,8 +600,10 @@ function afficherGraphique(row, data) {
   scrollBas();
 }
 
-function ajouterBot(texte) {
-  const row = ajouterLigne("bot", '<p class="txt">' + formaterReponse(texte) + "</p>", null);
+function ajouterBot(texte, infoHtml) {
+  let html = '<p class="txt">' + formaterReponse(texte) + "</p>";
+  if (infoHtml) html += '<div class="src">' + infoHtml + "</div>";
+  const row = ajouterLigne("bot", html, null);
   ajouterPrevisions(row, texte);
   return row;
 }
@@ -659,34 +691,34 @@ function ajouterVocale(cote, src, duree, etat) {
 /* ===== Réponses rapides ===== */
 function majChips() {
   chipsEl.innerHTML = "";
-  t("chips").forEach((label, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
-    if (i === 3 || /langue|oríṣì|àyàmo/i.test(label)) b.classList.add("langue");
-    b.addEventListener("click", () => {
-      // « Changer de langue » cycle fr → fon → yoruba
-      if (i === 3 || /langue|oríṣì|àyàmo/i.test(label)) {
-        cycleLangue();
-        return;
-      }
-      envoyerTexte(versApi(label));
-    });
-    chipsEl.appendChild(b);
-  });
+
+  // Bouton 1 : Marchés les plus proches
+  const btnMarche = document.createElement("button");
+  btnMarche.type = "button";
+  btnMarche.textContent = "📍 Marchés les plus proches";
+  btnMarche.addEventListener("click", () => envoyerTexte("marchés les plus proches"));
+  chipsEl.appendChild(btnMarche);
+
+  // Bouton 2 : Changer de langue (cycle fr → fon → yoruba)
+  const btnLang = document.createElement("button");
+  btnLang.type = "button";
+  btnLang.className = "langue";
+  btnLang.textContent = t("langSwitch");
+  btnLang.addEventListener("click", () => { cycleLangue(); });
+  chipsEl.appendChild(btnLang);
 }
 /* Mappe les chips vers des demandes API claires (produit + commune) */
 function versApi(label) {
   const map = {
     "Prix du soja": "prix soja Bohicon",
     "Prix du riz": "prix riz Cotonou",
-    "Marché le plus proche": "prix soja Bohicon",
+    "Marché le plus proche": "Marché le plus proche",
     "Wà àjé soja": "prix soja Bohicon",
     "Wà àjé rice": "prix riz Cotonou",
-    "Marché tó sùn": "prix soja Bohicon",
+    "Marché tó sùn": "Marché le plus proche",
     "Oje soja": "prix soja Bohicon",
     "Oje èsùn": "prix riz Cotonou",
-    "Ọjà tó súnmọ́": "prix soja Bohicon"
+    "Ọjà tó súnmọ́": "Marché le plus proche"
   };
   return map[label] || label;
 }
@@ -721,20 +753,33 @@ document.getElementById("errretry").addEventListener("click", () => {
   if (lastAction) lastAction();
 });
 
-async function appelerChat(message) {
+async function appelerChat(message, started) {
   const body = { message, nouvelle_conversation: false };
   if (position) { body.latitude = position.latitude; body.longitude = position.longitude; }
-  const r = await fetch("/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  return r.json(); // { reponse, reponse_audio, extraits }
+  let traceCompleted = false;
+  try {
+    const r = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    const traceId = extraireTraceId(data, r.headers.get("X-Trace-Id"));
+    if (!r.ok) {
+      terminerMesureTrace(traceId, started);
+      traceCompleted = true;
+      throw new Error("HTTP " + r.status);
+    }
+    return { data, traceId }; // data: { reponse, reponse_audio, audio_reponse_base64, trace_id, extraits }
+  } catch (error) {
+    if (!traceCompleted) terminerMesureTrace(null, started);
+    throw error;
+  }
 }
 
 async function envoyerTexte(message) {
   if (busy || !message.trim()) return;
+  const traceStarted = demarrerMesureTrace();
   busy = true; fermerErreur();
   capturerPrix(message);
   ajouterMoi(message, "sent");
@@ -742,14 +787,20 @@ async function envoyerTexte(message) {
   montrerTyping();
   const retry = () => envoyerTexte(message);
   try {
-    const data = await appelerChat(message);
+    const { data, traceId } = await appelerChat(message, traceStarted);
     cacherTyping();
     const row = ajouterBot(data.reponse || "");
     row.querySelector(".tick") && row.querySelector(".tick").remove();
     // coches : passage sent → read
     const meta = row.querySelector(".meta");
     meta.insertAdjacentHTML("beforeend", coches("read"));
+    if (data.audio_reponse_base64) {
+      const audioSrc = "data:" + (data.audio_reponse_mime || "audio/ogg") +
+        ";base64," + data.audio_reponse_base64;
+      ajouterVocale("bot", audioSrc, null, null);
+    }
     majChips();
+    terminerMesureTrace(traceId, traceStarted);
   } catch (e) {
     cacherTyping();
     erreur(t("sysErr"), retry);
@@ -760,6 +811,8 @@ async function envoyerTexte(message) {
 
 async function envoyerAudio(blob) {
   if (busy) return;
+  const traceStarted = demarrerMesureTrace();
+  let traceCompleted = false;
   busy = true; fermerErreur();
   const src = URL.createObjectURL(blob);
   ajouterVocale("me", src, null, "sent");
@@ -771,16 +824,33 @@ async function envoyerAudio(blob) {
     fd.append("fichier", blob, "note." + ext);
     const r = await fetch("/chat/voice", { method: "POST", body: fd });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.detail || "HTTP " + r.status);
+    const traceId = extraireTraceId(data, r.headers.get("X-Trace-Id"));
+    if (!r.ok) {
+      terminerMesureTrace(traceId, traceStarted);
+      traceCompleted = true;
+      throw new Error(data.detail || "HTTP " + r.status);
+    }
     cacherTyping();
-    ajouterBot(data.reponse || data.transcription || "");
+    // Transcription + langue détectées : l'utilisateur voit CE QUI A ÉTÉ COMPRIS
+    let info = "";
+    if (data.transcription && data.reponse && data.transcription !== data.reponse) {
+      const escTr = String(data.transcription)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      info = "🎙 « " + escTr + " »" + badgeLang(data.langue_detectee);
+    } else if (data.langue_detectee) {
+      info = badgeLang(data.langue_detectee);
+    }
+    ajouterBot(data.reponse || data.transcription || "", info);
     if (data.audio_reponse_base64) {
       const audioSrc = "data:" + (data.audio_reponse_mime || "audio/ogg") +
         ";base64," + data.audio_reponse_base64;
       ajouterVocale("bot", audioSrc, null, null);
     }
     majChips();
+    terminerMesureTrace(traceId, traceStarted);
+    traceCompleted = true;
   } catch (e) {
+    if (!traceCompleted) terminerMesureTrace(null, traceStarted);
     cacherTyping();
     const brut = (e && e.message) ? String(e.message) : "";
     // Erreurs STT / API : message court, jamais un dump JSON
@@ -793,6 +863,179 @@ async function envoyerAudio(blob) {
     erreur(detail, retry);
   } finally {
     busy = false;
+  }
+}
+
+/* ===== Chronologie facultative ?debug=1 ===== */
+const traceDebug = new URLSearchParams(location.search).get("debug") === "1";
+const tracePanel = document.getElementById("trace-debug");
+let traceWakeTimer = null;
+if (traceDebug) tracePanel.hidden = false;
+
+/* Badge langue coloré */
+function badgeLang(l) {
+  if (!l) return "";
+  const col = { fr: "#0ea5e9", fon: "#16a34a", yoruba: "#f59e0b" };
+  const bg = col[l] || "#64748b";
+  return ` <span style="background:${bg};color:#fff;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">${l.toUpperCase()}</span>`;
+}
+/* Badge service */
+function badgeSvc(s) {
+  const col = { interne:"#64748b", demo:"#64748b", huggingface:"#f59e0b",
+    gemini:"#8b5cf6", "service-ia":"#16a34a", agrobot:"#0ea5e9",
+    agroflux:"#ec4899", base:"#0ea5e9" };
+  const bg = col[s] || "#64748b";
+  return `<span style="background:${bg};color:#fff;border-radius:3px;padding:0 5px;font-size:10px">${s}</span>`;
+}
+/* Icône par type d'étape */
+function iconeEtape(stage) {
+  if (/ASR|STT|VOIX_ENTREE/i.test(stage)) return "🎤";
+  if (/TTS/i.test(stage)) return "🔊";
+  if (/TRAD|NLLB/i.test(stage)) return "🌐";
+  if (/DETECTION_LANGUE/i.test(stage)) return "🔍";
+  if (/EXTRACTION|MOTS_CLES/i.test(stage)) return "🧠";
+  if (/GEMINI/i.test(stage)) return "✨";
+  if (/PRIX|BASE/i.test(stage)) return "💰";
+  if (/REPLI/i.test(stage)) return "⚠️";
+  if (/REPONSE/i.test(stage)) return "📤";
+  if (/ENTRANT/i.test(stage)) return "📥";
+  return "⚙️";
+}
+
+function demarrerMesureTrace() {
+  const started = performance.now();
+  if (!traceDebug) return started;
+  tracePanel.open = true;
+  document.getElementById("trace-summary").innerHTML = "⏳ <em>Requête en cours…</em>";
+  document.getElementById("trace-events").replaceChildren();
+  if (traceWakeTimer) clearTimeout(traceWakeTimer);
+  traceWakeTimer = setTimeout(() => {
+    document.getElementById("trace-summary").innerHTML =
+      "😴 <strong>Réveil du modèle (cold start)</strong> — normal pour le 1er appel (&gt;8 s).";
+  }, 8000);
+  return started;
+}
+
+function terminerMesureTrace(traceId, started) {
+  const elapsed = Math.round(performance.now() - started);
+  if (traceWakeTimer) { clearTimeout(traceWakeTimer); traceWakeTimer = null; }
+  if (!traceDebug) return;
+  const summary = document.getElementById("trace-summary");
+  summary.innerHTML = `⏱ Navigateur : <strong>${elapsed} ms</strong>. Chargement chronologie…`;
+  if (!traceId) { summary.innerHTML += " <em>Pas d'ID de trace.</em>"; return; }
+  fetch("/trace/api/demo/" + encodeURIComponent(traceId))
+    .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(data => afficherChronologie(data, elapsed))
+    .catch(e => { summary.innerHTML = `⏱ ${elapsed} ms — Chronologie indisponible : ${e.message}`; });
+}
+
+function afficherChronologie(data, elapsed) {
+  const summary = document.getElementById("trace-summary");
+  const c = data.counters || {};
+  const extServices = Object.entries(c.outbound_by_service || {})
+    .map(([s, n]) => `${s}:${n}`).join(", ") || "aucun appel externe";
+  const langue = (data.events || []).find(e => e.language)?.language;
+  summary.innerHTML =
+    `${badgeLang(langue)} ⏱ <strong>${elapsed} ms</strong> total · ` +
+    `📤 ${c.outbound_total || 0} appels (${extServices}) · ` +
+    `❌ ${c.failures || 0} échecs · 🔄 ${c.retries || 0} retries · ` +
+    `⏳ ${c.duration_total_ms || 0} ms cumulées`;
+
+  const target = document.getElementById("trace-events");
+  target.replaceChildren();
+  const maxDur = Math.max(1, ...(data.events || []).map(e => e.duration_ms || 0));
+
+  for (const ev of (data.events || [])) {
+    const div = document.createElement("div");
+    const slow = ev.duration_ms >= 8000;
+    let cls = "trace-event ";
+    if (ev.status === "ignoré") cls += "ignored";
+    else if (ev.status === "repli") cls += "repli";
+    else if (ev.status === "erreur") cls += "error";
+    else if (ev.status === "timeout") cls += "timeout";
+    else if (slow) cls += "slow";
+    else cls += "ok";
+    div.className = cls;
+    const ms = ev.duration_ms != null ? `<strong>${ev.duration_ms} ms</strong>` : "—";
+    const bytes = ev.size_bytes != null ? ` · ${ev.size_bytes} B` : "";
+    const model = ev.model ? ` · <em>${ev.model.split("/").pop()}</em>` : "";
+    const cause = ev.cause ? ` · <span style="color:#dc2626">${ev.cause}</span>` : "";
+    const lbadge = ev.language ? badgeLang(ev.language) : "";
+    const retry = ev.attempt > 1 ? ` · <span style="color:#f59e0b">tentative ${ev.attempt}</span>` : "";
+    div.innerHTML =
+      `<strong>${ev.order}. ${iconeEtape(ev.stage)} ${ev.stage}</strong> ${badgeSvc(ev.service)} ${lbadge}` +
+      `<br><span style="font-size:11px;opacity:.8">${ev.direction || ""} · ${ev.data_type || ""}${bytes}${model} · ${ms}${cause}${retry}</span>`;
+    const bar = document.createElement("div");
+    bar.className = "trace-bar";
+    bar.style.width = `${Math.max(3, (ev.duration_ms || 0) / maxDur * 100)}%`;
+    div.appendChild(bar);
+    target.appendChild(div);
+  }
+}
+
+/* Utilitaire : préférer trace_id du corps JSON vs header X-Trace-Id */
+function extraireTraceId(data, header) {
+  return (data && data.trace_id) ? data.trace_id : header;
+}
+
+
+
+function terminerMesureTrace(traceId, started) {
+  const elapsed = Math.round(performance.now() - started);
+  if (traceWakeTimer) { clearTimeout(traceWakeTimer); traceWakeTimer = null; }
+  if (!traceDebug) return;
+  const summary = document.getElementById("trace-summary");
+  summary.textContent = `Navigateur : ${elapsed} ms jusqu'à la réponse. Chargement de la chronologie…`;
+  if (!traceId) {
+    summary.textContent += " Identifiant de trace absent.";
+    return;
+  }
+  fetch("/trace/api/demo/" + encodeURIComponent(traceId))
+    .then((response) => {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    })
+    .then(afficherChronologie)
+    .catch((error) => {
+      summary.textContent = `Navigateur : ${elapsed} ms. Chronologie indisponible (${error.message}).`;
+    });
+}
+
+function afficherChronologie(data) {
+  const summary = document.getElementById("trace-summary");
+  const c = data.counters;
+  const services = Object.entries(c.outbound_by_service)
+    .map(([service, n]) => `${service}: ${n}`).join(", ") || "aucun appel externe";
+  summary.textContent =
+    `${c.outbound_total} requêtes sortantes (${services}) · ${c.failures} échecs · ` +
+    `${c.retries} retries · ${c.duration_total_ms} ms cumulées.`;
+  const target = document.getElementById("trace-events");
+  target.replaceChildren();
+  const maxDuration = Math.max(1, ...data.events.map((event) => event.duration_ms));
+  for (const event of data.events) {
+    const row = document.createElement("div");
+    const slow = event.duration_ms >= 8000;
+    row.className = "trace-event " +
+      (event.status === "ok" ? (slow ? "slow" : "ok")
+        : event.status === "ignoré" ? "ignored"
+          : event.status === "timeout" || event.status === "erreur" ? event.status === "erreur" ? "error" : "timeout"
+            : event.status);
+    const flow = event.direction === "sortant"
+      ? `sortie → ${event.host || "hôte non précisé"} → retour`
+      : event.direction;
+    const bytes = event.size_bytes == null ? "—" : `${event.size_bytes} octets`;
+    const mime = event.mime_type ? ` · ${event.mime_type}` : "";
+    const attempt = event.attempt > 1 ? ` · tentative ${event.attempt}` : "";
+    row.textContent =
+      `${event.order}. ${event.stage} · ${event.service} · ${flow} · ` +
+      `${event.data_type} ${bytes}${mime}${attempt} · ${event.duration_ms} ms · ` +
+      `${event.status}${event.http_status ? " HTTP " + event.http_status : ""}` +
+      `${event.cause ? " · " + event.cause : ""}`;
+    const bar = document.createElement("div");
+    bar.className = "trace-bar";
+    bar.style.width = `${Math.max(3, event.duration_ms / maxDuration * 100)}%`;
+    row.appendChild(bar);
+    target.appendChild(row);
   }
 }
 

@@ -1,0 +1,12 @@
+# Jamais dans l'image Docker
+.env
+.env.*
+*.pyc
+__pycache__/
+.pytest_cache/
+tests/
+*.db
+*.log
+.git/
+.gitignore
+README.md

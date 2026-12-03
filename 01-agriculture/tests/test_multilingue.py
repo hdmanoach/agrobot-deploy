@@ -115,16 +115,179 @@ def test_reponse_texte_en_fon_traduite_et_audio(monkeypatch, session, donnees):
         session=session,
     )
 
-    # traduction entrée (fon→fr) puis sortie (fr→fon)
+    # traduction entrée (fon→fr) puis sortie (fr→fon pour le vocal)
     assert ("fon", "fr") in appels_trad
     assert ("fr", "fon") in appels_trad
-    # réponse vocale envoyée
+    # réponse vocale envoyée, en phrases naturelles (unités parlées)
     assert len(canal.audios) == 1
     assert canal.audios[0][1] == b"AUDIO_REPONSE"
-    # le prix vient bien de la base, traduit en fon avant le TTS
+    assert "400 francs CFA le kilo" in textes_tts[0]
+    # le texte envoyé reste TOUJOURS en français
+    assert len(canal.messages) == 1
+    assert "400 FCFA" in canal.dernier_texte
+    assert not canal.dernier_texte.startswith("[FON]")
+    # la note vocale porte la traduction fon
     assert len(textes_tts) == 1
-    assert "400 FCFA" in textes_tts[0]
     assert textes_tts[0].startswith("[FON]")
+
+
+def test_lieu_perdu_par_traduction_recupere_sur_source(monkeypatch, session, donnees):
+    """NLLB perd « Bohicon » de la traduction → relance sur le texte source.
+
+    Le texte fon contient l'alias « bo li co » : l'extraction sur l'original
+    retrouve la commune et la réponse contient bien le prix de Bohicon.
+    """
+    import app.services.traduction_voix as tv
+
+    _oublier_positions()
+    monkeypatch.setattr(
+        settings, "extraction_mode", "mots-cles"
+    )  # déterministe, pas de Gemini
+    monkeypatch.setattr(
+        tv, "stt", lambda audio, langue=None: ("prix soja nɔ xɔ do bo li co", "fon")
+    )
+    monkeypatch.setattr(tv, "detecter_langue", lambda t: "fon")
+
+    def _traduire(texte, src, tgt):
+        if tgt == "fr":
+            return "prix du soja"  # le lieu disparaît à la traduction
+        return f"[FON]{texte}"
+
+    monkeypatch.setattr(tv, "traduire", _traduire)
+    monkeypatch.setattr(tv, "tts", lambda texte, langue: b"AUDIO_REPONSE")
+
+    canal = FauxCanal()
+    traiter_message(
+        "22990000009",
+        texte=None,
+        latitude=None,
+        longitude=None,
+        est_audio=True,
+        audio_bytes=b"ENTREE_OGG",
+        canal=canal,
+        session=session,
+    )
+
+    # la commune vient du texte source (alias), le prix de la base
+    assert "Bohicon" in canal.dernier_texte
+    assert "400 FCFA" in canal.dernier_texte
+    assert len(canal.audios) == 1
+
+
+def test_langue_fon_initiale_reste_pour_les_tours_suivants(
+    monkeypatch, session, donnees
+):
+    """Un fon déjà choisi reste la langue vocale des tours suivants."""
+    import app.services.traduction_voix as tv
+
+    monkeypatch.setattr(
+        tv, "stt", lambda audio, langue=None: ("prix soja Bohicon", "fon")
+    )
+    monkeypatch.setattr(tv, "detecter_langue", lambda t: "fon" if "ɛ" in t else "fr")
+
+    def _traduire(texte, src, tgt):
+        return f"[FON]{texte}" if tgt == "fon" else texte
+
+    monkeypatch.setattr(tv, "traduire", _traduire)
+    langues_tts: list[str] = []
+    monkeypatch.setattr(
+        tv,
+        "tts",
+        lambda texte, langue: (langues_tts.append(langue) or b"AUDIO"),
+    )
+
+    # Tour 1 : note vocale en fon
+    canal_audio = FauxCanal()
+    traiter_message(
+        "22990000009",
+        texte=None,
+        latitude=None,
+        longitude=None,
+        est_audio=True,
+        audio_bytes=b"ENTREE_OGG",
+        canal=canal_audio,
+        session=session,
+    )
+    # Tour 2 : message texte en français (même destinataire)
+    canal_texte = FauxCanal()
+    traiter_message(
+        "22990000009",
+        texte="prix soja Bohicon",
+        latitude=None,
+        longitude=None,
+        est_audio=False,
+        canal=canal_texte,
+        session=session,
+    )
+
+    # Les deux vocal sont en fon (langue d'initiation), pas en FR
+    assert langues_tts == ["fon", "fon"]
+    # Les deux textes restent en français
+    assert "400 FCFA" in canal_audio.dernier_texte
+    assert "400 FCFA" in canal_texte.dernier_texte
+    assert not canal_texte.dernier_texte.startswith("[FON]")
+
+
+def test_vocal_fon_apres_message_texte_fr_repond_en_fon(
+    monkeypatch, session, donnees
+):
+    """Un tour vocal fon prend le relais après une demande écrite en français."""
+    import app.services.traduction_voix as tv
+
+    monkeypatch.setattr(
+        tv, "stt", lambda audio, langue=None: ("prix soja Bohicon", "fon")
+    )
+    monkeypatch.setattr(tv, "detecter_langue", lambda texte: "fr")
+    monkeypatch.setattr(
+        tv,
+        "traduire",
+        lambda texte, src, tgt: f"[FON]{texte}" if tgt == "fon" else texte,
+    )
+    langues_tts: list[str] = []
+    monkeypatch.setattr(
+        tv,
+        "tts",
+        lambda texte, langue: (langues_tts.append(langue) or b"AUDIO"),
+    )
+
+    destinataire = "22990000010"
+    canal_texte = FauxCanal()
+    traiter_message(
+        destinataire,
+        texte="prix soja Bohicon",
+        latitude=None,
+        longitude=None,
+        est_audio=False,
+        canal=canal_texte,
+        session=session,
+    )
+
+    canal_vocal = FauxCanal()
+    traiter_message(
+        destinataire,
+        texte=None,
+        latitude=None,
+        longitude=None,
+        est_audio=True,
+        audio_bytes=b"ENTREE_OGG",
+        canal=canal_vocal,
+        session=session,
+    )
+
+    assert langues_tts == ["fr", "fon"]
+    assert "400 FCFA" in canal_texte.dernier_texte
+    assert "400 FCFA" in canal_vocal.dernier_texte
+
+
+def test_detection_langue_locale_sans_token_hf(monkeypatch, session, donnees):
+    """Caractères fon/yoruba détectés localement (HF coupé par conftest)."""
+    from app.services.traduction_voix import detecter_langue
+
+    assert detecter_langue("afin lɛ ɔɔɖ") == "fon"
+    assert detecter_langue("báwo ṣé") == "yoruba"
+    # même avec un mot français dedans, les caractères yoruba priment
+    assert detecter_langue("ṣé prix") == "yoruba"
+    assert detecter_langue("Bonjour, quel est le prix du soja ?") == "fr"
 
 
 def test_stt_indispondable_repli_bientot(monkeypatch, session, donnees):
