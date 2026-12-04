@@ -31,7 +31,7 @@ MODELES_GEMINI = (
 )
 
 # Langues gérées par l'assistant
-LANGUES_CONNUES = ("fr", "fon", "yoruba")
+LANGUES_CONNUES = ("fr", "fon")
 
 _PROMPT = """Tu extrais la demande d'un producteur agricole du Bénin.
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour.
@@ -44,7 +44,7 @@ Communes connues en base : {communes}
 Règles :
 - "produit" : un élément EXACT de la liste des produits, sinon null.
 - "commune" : un élément EXACT de la liste des communes, sinon null.
-- "langue" : "fr", "fon" ou "yoruba" selon la langue du texte.
+- "langue" : "fr" ou "fon" selon la langue du texte.
 - N'invente JAMAIS de valeur absente des listes.
 
 Format : {{"produit": ..., "commune": ..., "langue": ...}}"""

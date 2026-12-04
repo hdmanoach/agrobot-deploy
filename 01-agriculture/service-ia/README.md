@@ -5,13 +5,14 @@ et de traduction **en local**, hors du cloud :
 
 | Rôle | Modèle | Révision (pinée) |
 |---|---|---|
-| STT (transcription) | `facebook/mms-1b-all` + adapters `fra`/`fon`/`yor` | `3d33597e…` |
-| Traduction yoruba ↔ fr | `facebook/nllb-200-distilled-600M` | `f8d333a0…` |
+| STT (transcription) | `facebook/mms-1b-all` + adapters `fra`/`fon` | `3d33597e…` |
 | Traduction fr ↔ fon | `finanfa-tech/nllb-fr-fon-v1` (CTranslate2 int8) | `c152a815…` |
-| TTS (synthèse) | `facebook/mms-tts-{fra,fon,yor}` | `5806d92d…` / `b2ea765a…` / `d359e06b…` |
+| TTS français | Piper `fr_FR-siwis-medium` (prioritaire), MMS en repli | — |
+| TTS fon | `facebook/mms-tts-fon` | `b2ea765a…` |
 
-Toutes les licences sont **CC-BY-NC-4.0** (usage non commercial — PoC).
-≈ 9 Go de modèles au build, ~10 Go de RAM chargés.
+Les modèles listés sont sous licence **CC-BY-NC-4.0** (usage non commercial —
+PoC). Les modèles sont téléchargés au build ; dimensionner la RAM selon les
+modèles effectivement chargés.
 
 ## Architecture (Option B)
 
@@ -63,7 +64,7 @@ AI_SERVICE_KEY=$SERVICE_IA_CLE        # même valeur que SERVICE_IA_CLE
 ```bash
 cd service-ia
 python -m venv venv && venv/bin/pip install -r requirements.txt
-venv/bin/python telecharger_modeles.py        # ~9 Go, une seule fois
+venv/bin/python telecharger_modeles.py        # modèles français/fon, une seule fois
 SERVICE_IA_CLE=dev venv/bin/uvicorn main:app --port 7860
 ```
 
@@ -79,7 +80,9 @@ Tout sauf `GET /health` exige l'en-tête `X-API-Key`.
 | POST | `/texte/traduire` | `{texte, src, tgt}` | `{texte}` |
 | POST | `/voix/sortie` | `{texte, langue, src}` | `{audio_base64, mime:"audio/ogg", langue, texte_dit}` |
 
-Limites : audio ≤ 2 Mo et ≤ 30 s ; texte ≤ 4 000 caractères.
+Langues prises en charge : français et fon. Les langues non prises en charge
+retombent sur le français pour la détection. Limites : audio ≤ 2 Mo et ≤ 30 s ;
+texte ≤ 4 000 caractères.
 Les marqueurs `{produit}/{marche}/{prix}/{date}` doivent passer la traduction
 **une occurrence exactement** (sinon `422 traduction invalide`).
 

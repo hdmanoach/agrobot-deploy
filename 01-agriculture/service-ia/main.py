@@ -86,7 +86,7 @@ def creer_app() -> FastAPI:
         title="Service IA — AgroBot",
         version="1.0.0",
         description=(
-            "Voix et traduction locaux : STT, traduction fr/fon/yoruba, TTS. "
+            "Voix et traduction locaux : STT, traduction français/fon, TTS. "
             "Aucun prix n'est produit ici — c'est l'affaire de l'API."
         ),
         lifespan=lifespan,

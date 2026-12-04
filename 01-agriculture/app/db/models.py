@@ -15,7 +15,8 @@ class Produit(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nom: Mapped[str] = mapped_column(String(80), unique=True)
-    # Synonymes en français, fon et yoruba (CSV, séparés par des virgules)
+    # La colonne historique synonymes_yoruba est conservée pour compatibilité
+    # de schéma, mais n'est plus utilisée par l'assistant.
     synonymes_fr: Mapped[str] = mapped_column(String(255), default="")
     synonymes_fon: Mapped[str] = mapped_column(String(255), default="")
     synonymes_yoruba: Mapped[str] = mapped_column(String(255), default="")
@@ -23,10 +24,8 @@ class Produit(Base):
     releves: Mapped[list["RelevePrix"]] = relationship(back_populates="produit")
 
     def tous_les_noms(self) -> list[str]:
-        """Nom principal + tous les synonymes, en minuscules."""
-        brut = ",".join(
-            [self.nom, self.synonymes_fr, self.synonymes_fon, self.synonymes_yoruba]
-        )
+        """Nom principal + synonymes pris en charge, en minuscules."""
+        brut = ",".join([self.nom, self.synonymes_fr, self.synonymes_fon])
         return [m.strip().lower() for m in brut.split(",") if m.strip()]
 
 

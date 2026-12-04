@@ -1,4 +1,4 @@
-"""STT local : MMS-1b-all (965 M) + adapters fra / fon / yor.
+"""STT local : MMS-1b-all (965 M) + adapters fra / fon.
 
 - ffmpeg décode n'importe quel envoi WhatsApp (.ogg opus, .wav, .mp4…) en
   PCM 16 kHz mono ;
@@ -120,13 +120,8 @@ def _essayer(modele: "_ModeleASR", pcm: list[float], iso: str) -> tuple[str, flo
 def transcrire(audio: bytes, langue: str | None = None) -> tuple[str, str]:
     """Note vocale → (texte, langue).
 
-    Sans indice de langue :
-    1. adapter français → si le texte sent le fon/yoruba, on réessaie avec
-       cet adapter ;
-    2. marqueurs français nets → français (le cas le plus fréquent) ;
-    3. sinon on interroge les adapters locaux : chacun écrit avec ses
-       lettres caractéristiques, on retient ceux qui se reconnaissent
-       eux-mêmes, et le plus confiant l'emporte (au moins égal au français).
+    Sans indice de langue, on essaie le français puis le fon si les caractères
+    transcrits le suggèrent. Les autres langues sont ramenées au français.
     """
     pcm = decoder_vers_pcm(audio)
     modele = obtenir("asr")
@@ -150,14 +145,13 @@ def transcrire(audio: bytes, langue: str | None = None) -> tuple[str, str]:
             raise ValueError("transcription vide")
         return texte_fr, "fr"
 
-    meilleur: tuple[float, str, str] | None = None
-    for locale in ("fon", "yoruba"):
-        essai, confiance = _essayer(modele, pcm, VERS_ISO[locale])
-        if essai and deviner_langue(essai) == locale:
-            if meilleur is None or confiance > meilleur[0]:
-                meilleur = (confiance, essai, locale)
-    if meilleur is not None and meilleur[0] >= conf_fr:
-        return meilleur[1], meilleur[2]
+    essai_fon, confiance_fon = _essayer(modele, pcm, VERS_ISO["fon"])
+    if (
+        essai_fon
+        and deviner_langue(essai_fon) == "fon"
+        and confiance_fon >= conf_fr
+    ):
+        return essai_fon, "fon"
 
     if not texte_fr:
         raise ValueError("transcription vide")

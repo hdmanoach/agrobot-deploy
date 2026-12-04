@@ -1,7 +1,7 @@
 """Télécharge le modèle TTS Piper fr_FR (siwis-medium, ~63 Mo) au build.
 
 Couche Docker DÉDIÉE (voir Dockerfile) : changer ce script n'invalide pas la
-couche des ~9 Go de modèles Hugging Face téléchargés par `telecharger_modeles.py`.
+couche des modèles Hugging Face téléchargés par `telecharger_modeles.py`.
 """
 
 import logging

@@ -43,17 +43,14 @@ logger = logging.getLogger("app.orchestrateur")
 # ── Détection locale de langue (sans réseau, sans token HF) ──────────────────
 # Caractères très caractéristiques, quasi absents du français standard.
 _CHARS_FON = "ɛɔɖƆƐ"
-_CHARS_YORUBA = "ṣẹọṢẸỌ"
 
 
 def _detecter_langue_locale(texte: str) -> str:
-    """Heuristique rapide : fon > yoruba > fr (zéro réseau).
+    """Heuristique rapide : fon ou français (zéro réseau).
 
     Le fon latinisé informel (sans diacritiques) reste détecté comme « fr »
     ici ; la détection HF prend le relais si le token est disponible.
     """
-    if any(c in texte for c in _CHARS_YORUBA):
-        return "yoruba"
     if any(c in texte for c in _CHARS_FON):
         return "fon"
     # Heuristique supplémentaire : mots français courants → fr assuré
@@ -131,7 +128,8 @@ def traiter_message(
     session: Session,
     audio_bytes: bytes | None = None,
     langue: str | None = None,
-) -> None:
+    langue_reponse: str | None = None,
+) -> str:
     """Traite un message WhatsApp et envoie la réponse via `canal`.
 
     - audio avec octets → STT puis réponse (audio si possible) ;
@@ -152,6 +150,7 @@ def traiter_message(
             est_audio=est_audio,
             audio_bytes=audio_bytes,
             langue=langue,
+            langue_reponse=langue_reponse,
             canal=canal,
             session=session,
         )
@@ -168,6 +167,7 @@ def traiter_message(
             logger.exception(
                 "échec d'envoi du message d'erreur msg=%s", hash_numero(destinataire)
             )
+    return _langue_init(destinataire)
 
 
 def _langue_init(destinataire: str) -> str:
@@ -279,7 +279,7 @@ def _traduire_si_besoin(texte: str, src: str, tgt: str) -> str:
     """Traduit si nécessaire ; en cas d'échec, renvoie le texte source."""
     if src == tgt:
         ignorer_etape(
-            f"NLLB_{src.upper()}_{tgt.upper()}",
+            f"TRADUCTION_{src.upper()}_{tgt.upper()}",
             "langue_identique",
             service="huggingface",
             language=src,
@@ -299,7 +299,7 @@ def _traduire_si_besoin(texte: str, src: str, tgt: str) -> str:
             "traduction %s→%s échouée cause=%s → texte source", src, tgt, cause
         )
         enregistrer_repli(
-            f"NLLB_{src.upper()}_{tgt.upper()}",
+            f"TRADUCTION_{src.upper()}_{tgt.upper()}",
             cause,
             service="huggingface",
             language=src,
@@ -318,7 +318,13 @@ def _traiter(
     canal: CanalTexte,
     session: Session,
     langue: str | None = None,
+    langue_reponse: str | None = None,
 ) -> None:
+    if langue_reponse not in {"fr", "fon"}:
+        langue_reponse = None
+    elif langue_reponse:
+        _contextes.setdefault(destinataire, {})["langue_init"] = langue_reponse
+
     ignorer_etape(
         "AGROFLUX",
         "prix_lus_depuis_la_base_locale",
@@ -332,6 +338,8 @@ def _traiter(
     # 2. Enveloppe d'entrée : STT si audio (ou langue fournie par l'appelant)
     texte_entree, langue_stt, veut_audio = _stt_si_audio(est_audio, audio_bytes, texte)
     langue = langue or langue_stt
+    if langue not in {"fr", "fon"}:
+        langue = "fr"
 
     if veut_audio and not (texte_entree or "").strip():
         # Pas de transcription possible → réponse texte « bientôt »
@@ -363,7 +371,7 @@ def _traiter(
     #    Fix A1 : _stt_si_audio retourne toujours "fr" pour les messages texte,
     #    donc on doit détecter la langue ici AVANT d'utiliser la voix de réponse.
     if langue == "fr":
-        # Passe 1 : détection locale rapide (caractères fon/yoruba, mots fr)
+        # Passe 1 : détection locale rapide (caractères fon, marqueurs français)
         langue_locale = _detecter_langue_locale(corps)
         if langue_locale != "fr":
             langue = langue_locale
@@ -388,13 +396,10 @@ def _traiter(
                 pass
     set_language(langue)
 
-    # Le français est le repli initial. La première langue non française
-    # reconnue devient la langue des réponses vocales pour cette conversation.
+    # Sans choix manuel, la langue détectée sur le message courant pilote la
+    # voix de réponse ; le choix explicite de la démo reste prioritaire.
     ctx = _contextes.setdefault(destinataire, {})
-    if not ctx.get("langue_init") or (
-        ctx["langue_init"] == "fr" and langue != "fr"
-    ):
-        ctx["langue_init"] = langue
+    ctx["langue_init"] = langue_reponse or langue
     langue_init = ctx["langue_init"]
 
     # 4. Traduction vers le français pour le cœur métier
@@ -434,8 +439,10 @@ def _traiter(
                 demande["langue"] = demande_llm.get("langue") or demande.get("langue")
     produit = demande["produit"]
     commune = demande["commune"]
-    if demande["langue"] and demande["langue"] != "fr":
-        langue = demande["langue"]
+    if demande["langue"] == "fon":
+        langue = "fon"
+    elif demande["langue"] not in (None, "fr"):
+        langue = "fr"
 
     corps_n = normaliser(corps_fr)
     attente = ctx.get("attente")

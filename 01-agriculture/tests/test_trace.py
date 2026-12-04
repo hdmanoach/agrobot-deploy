@@ -165,7 +165,9 @@ def test_timeout_hf_reessaie_deux_fois_puis_repli_gemini(monkeypatch, caplog):
 
     monkeypatch.setattr(traduction_voix, "_client", lambda: FakeHF())
     monkeypatch.setattr(
-        traduction_voix, "_stt_gemini", lambda audio: ("prix soja Bohicon", "fr")
+        traduction_voix,
+        "_stt_gemini",
+        lambda audio, langue=None: ("prix soja Bohicon", langue or "fr"),
     )
     trace = new_trace(message_type="audio")
 
@@ -194,7 +196,7 @@ def test_402_est_resume_sans_corps_ni_secret(capsys):
     with bind_trace(trace), pytest.raises(PaymentRequired):
         service_call(
             lambda: (_ for _ in ()).throw(PaymentRequired("hf_test_secret")),
-            stage="NLLB_FR_YORUBA",
+            stage="TRADUCTION_FR_FON",
             service="huggingface",
             host="router.huggingface.co",
             data_type="texte",

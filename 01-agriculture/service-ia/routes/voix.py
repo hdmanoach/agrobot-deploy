@@ -23,7 +23,7 @@ logger = logging.getLogger("service.ia.voix")
 router = APIRouter(prefix="/voix", tags=["voix"], dependencies=[Depends(proteger)])
 
 _MIME_JSON = "application/json"
-Langue = Literal["fr", "fon", "yoruba"]
+Langue = Literal["fr", "fon"]
 
 
 class VoixSortieCorps(BaseModel):
@@ -71,14 +71,14 @@ def _duree_audio(audio: bytes) -> float:
     "/entree",
     summary="Note vocale → texte (+ langue)",
     description=(
-        "STT local (MMS-1b-all + adapters fra/fon/yor). `langue` force "
+        "STT local (MMS-1b-all + adapters français/fon). `langue` force "
         "l'adapter ; `vers_fr` traduit ensuite vers le français. "
         "Limites : 2 Mo et 30 s."
     ),
 )
 def voix_entree(
     fichier: UploadFile = File(..., description="Note vocale (ogg/wav/mp4)"),
-    langue: str | None = None,
+    langue: Langue | None = None,
     vers_fr: bool = False,
 ) -> dict:
     from inference import asr

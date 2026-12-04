@@ -17,6 +17,12 @@ def test_demo_200_et_agrobot():
     # éléments clés de l'UI
     for morceau in ("#thread", "#composer", "/chat", "/chat/voice", "MediaRecorder"):
         assert morceau in corps, f"manquant : {morceau}"
+    assert "Passer en français" in corps
+    assert "Passer en fon" in corps
+    assert 'value="yoruba"' not in corps
+    assert "langue_reponse" in corps
+    assert "nouvelleConversation" in corps
+    assert "marchés les plus proches" in corps
 
 
 def test_note_vocale_enregistrement_puis_envoi_au_clic():

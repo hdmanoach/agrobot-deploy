@@ -2,9 +2,9 @@
 
 Pipeline (service IA local d'abord, Inference API gratuite ensuite) :
 - stt         : note vocale .ogg → texte + langue (service IA → Whisper → Gemini)
-- traduire    : texte fr ↔ fon ↔ yoruba (service IA → NLLB-200 ; fon en repli)
+- traduire    : texte français ↔ fon (service IA local)
 - tts         : texte → note vocale .ogg (service IA → MMS-TTS)
-- detecter_langue : texte → "fr" | "fon" | "yoruba"
+- detecter_langue : texte → "fr" | "fon" (langue non prise en charge → fr)
 
 Toutes les fonctions dégradent proprement sans service ni token : l'appelant
 reçoit une exception claire et bascule sur le texte français.
@@ -30,26 +30,19 @@ logger = logging.getLogger("app.traduction_voix")
 MODELE_STT_FR = "openai/whisper-base"
 MODELE_STT = {
     "fon": "facebook/mms-asr-fon",
-    "yoruba": "facebook/mms-asr-yor",
 }
 MODELE_TTS = {
     "fr": None,  # pas de MMS-TTS français → hors ligne via la syntaxe suivante
     "fon": "facebook/mms-tts-fon",
-    "yoruba": "facebook/mms-tts-yor",
 }
-MODELE_TRADUCTION = "facebook/nllb-200-distilled-600M"
-# Codes NLLB
-CODES_NLLB = {"fr": "fra_Latn", "yoruba": "yor_Latn"}
 MODELE_LANGUE = "papluca/xlm-roberta-base-language-detection"
 # Étiquettes du modèle de langue → codes de l'application
 _ETIQUETTE_VERS_CODE = {
     "french": "fr",
-    "yoruba": "yoruba",
     "fon": "fon",
 }
-# Lettres rares en français mais courantes en fon / yoruba (heuristique locale,
-# même repli que service-ia/inference/langues.py :deviner_langue).
-_CARACTERES_YORUBA = "ṣẹọ"
+# Les caractères d'une langue non prise en charge retombent sur le français.
+_CARACTERES_YORUBA = "ṣẹọṢẸỌ"
 _CARACTERES_FON = "ɛɔɖ"
 
 
@@ -86,10 +79,10 @@ def _mime_audio(audio: bytes) -> str:
 
 @etape("DETECTION_LANGUE_ETAPE", service="interne", data_arg="texte", data_type="texte")
 def detecter_langue(texte: str) -> str:
-    """Langue du texte → "fr" | "fon" | "yoruba" (repli : "fr").
+    """Langue du texte → "fr" | "fon" (langues non prises en charge : fr).
 
-    Ordre : caractères fon/yoruba (non ambigus en français) → mots français →
-    classifieur HF → "fr".
+    Ordre : caractères fon → caractères non pris en charge / mots français →
+    classifieur HF.
     """
     if not texte.strip():
         ignorer_etape("DETECTION_LANGUE", "texte_vide", service="huggingface")
@@ -97,13 +90,13 @@ def detecter_langue(texte: str) -> str:
     if any(caractere in texte for caractere in _CARACTERES_YORUBA):
         ignorer_etape(
             "DETECTION_LANGUE",
-            "yoruba_reconnu_localement",
+            "langue_non_supportee_repli_fr",
             service="huggingface",
             data_type="texte",
             size_bytes=len(texte.encode("utf-8")),
         )
-        set_language("yoruba")
-        return "yoruba"
+        set_language("fr")
+        return "fr"
     if any(caractere in texte for caractere in _CARACTERES_FON):
         ignorer_etape(
             "DETECTION_LANGUE",
@@ -169,12 +162,16 @@ def stt(audio: bytes, langue: str | None = None) -> tuple[str, str]:
     # 0. Service IA local (Option B) — dédié aux langues locales
     service = ia_client.stt_service(audio, langue)
     if service is not None:
-        set_language(service[1])
-        return service
+        langue_service = service[1] if service[1] in {"fr", "fon"} else "fr"
+        set_language(langue_service)
+        return service[0], langue_service
 
     # 1. Hugging Face (Inference API) — rapide à échouer si non supporté
     try:
-        return _stt_hf(audio, langue)
+        texte, langue_hf = _stt_hf(audio, langue)
+        langue_hf = langue_hf if langue_hf in {"fr", "fon"} else "fr"
+        set_language(langue_hf)
+        return texte, langue_hf
     except Exception as exc:  # noqa: BLE001
         _, _, cause = exception_details(exc)
         erreurs.append(f"HF: {cause}")
@@ -184,7 +181,7 @@ def stt(audio: bytes, langue: str | None = None) -> tuple[str, str]:
 
     # 2. Gemini audio (chaîne lite → 3.6 → 3.7 → 3.8, retries sur 503)
     try:
-        result = _stt_gemini(audio)
+        result = _stt_gemini(audio, langue=langue)
         set_language(result[1])
         return result
     except Exception as exc:  # noqa: BLE001
@@ -245,7 +242,7 @@ def _stt_hf(audio: bytes, langue: str | None = None) -> tuple[str, str]:
     return texte, detecter_langue(texte)
 
 
-def _stt_gemini(audio: bytes) -> tuple[str, str]:
+def _stt_gemini(audio: bytes, langue: str | None = None) -> tuple[str, str]:
     """Transcription via Gemini (audio → texte + langue déduite)."""
     if not settings.gemini_api_key:
         ignorer_etape(
@@ -280,8 +277,12 @@ def _stt_gemini(audio: bytes) -> tuple[str, str]:
             client,
             [
                 part,
-                "Transcris fidèlement cet audio agricole (français, fon ou yoruba). "
-                "Réponds UNIQUEMENT par la transcription, sans commentaire ni guillemets.",
+                (
+                    f"Transcris fidèlement cet audio agricole en {langue}. "
+                    if langue in {"fr", "fon"}
+                    else "Transcris fidèlement cet audio agricole (français ou fon). "
+                )
+                + "Réponds UNIQUEMENT par la transcription, sans commentaire ni guillemets.",
             ],
             data_type="audio",
             size_bytes=len(audio),
@@ -291,6 +292,8 @@ def _stt_gemini(audio: bytes) -> tuple[str, str]:
     )
     if not texte:
         raise RuntimeError("transcription vide")
+    if langue in {"fr", "fon"}:
+        return texte, langue
     # Détection de langue légère sur le texte transcrit
     try:
         langue = detecter_langue(texte)
@@ -301,11 +304,11 @@ def _stt_gemini(audio: bytes) -> tuple[str, str]:
 
 @etape("TRADUCTION", data_arg="texte", data_type="texte", language_arg="src")
 def traduire(texte: str, src: str, tgt: str) -> str:
-    """Traduit un texte entre fr / yoruba (NLLB). Fon : non supporté → texte source.
+    """Traduit via le service IA local ; sans service, conserve le texte source.
 
-    Codes attendus : "fr", "yoruba", "fon".
+    Le service IA local est le seul traducteur fr ↔ fon.
     """
-    stage = f"NLLB_{src.upper()}_{tgt.upper()}"
+    stage = f"TRADUCTION_{src.upper()}_{tgt.upper()}"
     if src == tgt or not texte.strip():
         ignorer_etape(
             stage,
@@ -317,55 +320,43 @@ def traduire(texte: str, src: str, tgt: str) -> str:
         )
         return texte
 
-    # Service IA local : couvre aussi fr ↔ fon (que NLLB ne gère pas)
+    if src not in {"fr", "fon"} or tgt not in {"fr", "fon"}:
+        ignorer_etape(
+            stage,
+            "langue_non_supportee_repli_fr",
+            service="service-ia",
+            language=src,
+            data_type="texte",
+            size_bytes=len(texte.encode("utf-8")),
+        )
+        enregistrer_repli(stage, "texte_source_conserve", service="service-ia")
+        return texte
+
+    # Service IA local : seul traducteur disponible pour français ↔ fon.
     service = ia_client.traduire_service(texte, src, tgt)
     if service is not None:
         return service
 
-    code_src, code_tgt = CODES_NLLB.get(src), CODES_NLLB.get(tgt)
-    if code_src is None or code_tgt is None:
-        # NLLB ne couvre pas le fon → on renvoie tel quel (repli i18n)
+    if {src, tgt} != {"fr", "fon"}:
         logger.warning("traduction %s→%s non supportée → texte source", src, tgt)
         ignorer_etape(
-            stage,
-            "langue_non_supportee",
-            service="huggingface",
-            language=src,
-            data_type="texte",
-            size_bytes=len(texte.encode("utf-8")),
+            stage, "langue_non_supportee", service="huggingface", language=src,
+            data_type="texte", size_bytes=len(texte.encode("utf-8")),
         )
         enregistrer_repli(stage, "texte_source_conserve", service="huggingface")
         return texte
-
-    client = _client()
-    if client is None:
-        ignorer_etape(
-            stage,
-            "HF_TOKEN_absent",
-            service="huggingface",
-            language=src,
-            data_type="texte",
-            size_bytes=len(texte.encode("utf-8")),
-        )
-        raise RuntimeError("HF_TOKEN absent : traduction indisponible.")
-    traduit = service_call(
-        lambda: client.translation(
-            texte, model=MODELE_TRADUCTION, src_lang=code_src, tgt_lang=code_tgt
-        ),
-        stage=stage,
-        service="huggingface",
-        host=_hf_host(client),
-        data_type="texte",
-        size_bytes=len(texte.encode("utf-8")),
-        language=src,
-        model=MODELE_TRADUCTION,
+    logger.warning("traduction fr↔fon indisponible sans service IA → texte source")
+    ignorer_etape(
+        stage, "service_ia_absent", service="huggingface", language=src,
+        data_type="texte", size_bytes=len(texte.encode("utf-8")),
     )
-    return str(traduit).strip()
+    enregistrer_repli(stage, "texte_source_conserve", service="huggingface")
+    return texte
 
 
 @etape("TTS_PREPARATION", data_arg="texte", data_type="texte", language_arg="langue")
 def tts(texte: str, langue: str) -> bytes:
-    """Texte → octets audio (service IA → MMS-TTS pour fon/yoruba).
+    """Texte → octets audio (service IA → MMS-TTS pour le fon).
 
     Levée de RuntimeError si la langue n'a pas de modèle ou sans token :
     l'orchestrateur bascule alors sur le texte.

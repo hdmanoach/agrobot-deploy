@@ -28,7 +28,7 @@ _SEUIL_FLOU = 0.8
 _LONGUEUR_MIN_FLOU = 4
 _ECART_LONGUEUR_MAX = 1
 
-# Alias phonétiques des communes (voix fon/yoruba). La traduction NLLB
+# Alias phonétiques des communes (voix fon). La traduction
 # perd souvent les noms de lieux (« bó li co » → « Bohicon » disparaît) :
 # on les retrouve sur le texte ORIGINAL, avant traduction.
 _ALIAS_COMMUNES: dict[str, tuple[str, ...]] = {

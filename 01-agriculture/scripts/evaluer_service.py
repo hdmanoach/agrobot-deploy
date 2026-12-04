@@ -24,15 +24,12 @@ import httpx
 
 TRADUCTIONS = [
     ("fr", "fon", "Quel est le prix du soja a Bohicon ?"),
-    ("fr", "yoruba", "Combien coute le mais au marche ?"),
     ("fon", "fr", "kpo wa olin soja la?"),
-    ("yoruba", "fr", "450 francs ni ke oja"),
 ]
 
 SYNTHESES = [
     ("fr", "Le prix du soja est de 450 francs au marche de Bohicon."),
     ("fon", "Olin soja la 450 francs le Bohicon."),
-    ("yoruba", "Ke soja ni 450 francs ni oja Bohicon."),
 ]
 
 # Chevauchement minimal attendu entre la phrase TTS et sa re-transcription
@@ -112,7 +109,7 @@ def evaluer(url: str, cle: str, audio: str, timeout: float) -> int:
 
     detail = ev.tester("sante GET /health", _sante)
 
-    # 2. Traductions (les 4 sens couverts par le service)
+    # 2. Traductions (les deux sens français ↔ fon)
     for src, tgt, phrase in TRADUCTIONS:
         nom = f"trad {src}->{tgt} : {phrase[:24]}"
 

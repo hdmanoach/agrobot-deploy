@@ -190,10 +190,8 @@ def nombres_en_mots(texte: str) -> str:
     return _ENTIER.sub(lambda m: nombre_en_mots(int(m.group())), texte)
 
 
-# Substitutions minimales communes à fon et yoruba :
-# Les chiffres restent en "mots français" car le fon et le yoruba empruntent
-# les numéraux du français (zéro, un, deux... quatre cents).
-_SUBSTITUTIONS_FON_YOR: list[tuple] = [
+# Les chiffres restent en mots français, comme dans le fon parlé.
+_SUBSTITUTIONS_FON: list[tuple] = [
     (re.compile(r"\bFCFA\b", re.IGNORECASE), "francs"),
     (re.compile(r"\bXOF\b",  re.IGNORECASE), "francs"),
     (re.compile(r"/\s*kg\b", re.IGNORECASE), ""),
@@ -206,8 +204,8 @@ _SUBSTITUTIONS_FON_YOR: list[tuple] = [
 ]
 
 
-def _appliquer_substitutions_fon_yor(texte: str) -> str:
-    for motif, remplacement in _SUBSTITUTIONS_FON_YOR:
+def _appliquer_substitutions_fon(texte: str) -> str:
+    for motif, remplacement in _SUBSTITUTIONS_FON:
         texte = motif.sub(remplacement, texte)
     return texte
 
@@ -219,19 +217,18 @@ def normaliser_pour_tts(texte: str, langue: str) -> str:
         FCFA -> francs CFA, /kg -> le kilogramme, 400 -> quatre cents,
         12.5 -> douze virgule cinq, puces supprimées, etc.
 
-    Fon / Yoruba :
-        Le fon et le yoruba empruntent les numéraux du français
-        (ex. fon dit "quatre cents" pour 400).
+    Fon :
+        Le fon emprunte les numéraux du français (ex. "quatre cents" pour 400).
         On convertit donc les chiffres en mots français pour que le
-        modèle MMS-TTS fon/yor puisse les prononcer correctement.
+        modèle MMS-TTS fon puisse les prononcer correctement.
         FCFA -> "francs" (mot court reconnu), /kg et km supprimés.
     """
     sortie = neutraliser(texte)
     if langue == "fr":
         sortie = _appliquer_substitutions_fr(sortie)
         sortie = nombres_en_mots(sortie)
-    elif langue in ("fon", "yoruba"):
-        sortie = _appliquer_substitutions_fon_yor(sortie)
+    elif langue == "fon":
+        sortie = _appliquer_substitutions_fon(sortie)
         # Chiffres arabes résiduels -> mots français (emprunt numéral universel)
         sortie = nombres_en_mots(sortie)
     return sortie

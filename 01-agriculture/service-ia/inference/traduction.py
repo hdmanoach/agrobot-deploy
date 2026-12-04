@@ -1,49 +1,14 @@
-"""Traduction locale : fr↔yoruba (NLLB-200) et fr↔fon (finanfa, int8).
-
-Le NLLB-200 ne couvre pas le fon → deux modèles distincts :
-- yoruba ↔ fr : facebook/nllb-200-distilled-600M (transformers) ;
-- fon ↔ fr    : finanfa-tech/nllb-fr-fon-v1 (CTranslate2 int8, CPU).
-"""
+"""Traduction locale français ↔ fon (finanfa, int8)."""
 
 import logging
 
 from inference import enregistrer, obtenir
-from inference.langues import NLLB
 
 logger = logging.getLogger("service.ia.traduction")
 
 
 class PaireNonSupportee(ValueError):
-    """Paire de langues sans modèle (ex. fon → yoruba direct)."""
-
-
-class _TraducteurNLLB:
-    """NLLB-200 distilled 600 M, bidirectionnel via src_lang / tgt_lang."""
-
-    def __init__(self) -> None:
-        from config import reglages
-        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
-
-        modele = reglages.modele_trad_yor
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            modele, revision=reglages.revision_trad_yor
-        )
-        self.model = AutoModelForSeq2SeqLM.from_pretrained(
-            modele, revision=reglages.revision_trad_yor
-        )
-        self.model.eval()
-
-    def traduire(self, texte: str, src: str, tgt: str) -> str:
-        import torch
-
-        self.tokenizer.src_lang = src
-        enc = self.tokenizer(texte, return_tensors="pt", truncation=True)
-        cible = self.tokenizer.convert_tokens_to_ids(tgt)
-        with torch.no_grad():
-            sortie = self.model.generate(
-                **enc, forced_bos_token_id=cible, max_new_tokens=256
-            )
-        return self.tokenizer.decode(sortie[0], skip_special_tokens=True).strip()
+    """Paire de langues sans modèle."""
 
 
 class _TraducteurFon:
@@ -66,7 +31,7 @@ class _TraducteurFon:
         )
 
     def traduire(self, texte: str, src: str, tgt: str) -> str:
-        # src/tgt ici sont des codes NLLB : fra_Latn ↔ fon_Latn
+        # Codes du modèle finanfa : fra_Latn ↔ fon_Latn
         self.tokenizer.src_lang = src
         jetons = self.tokenizer.convert_ids_to_tokens(self.tokenizer.encode(texte))
         resultats = self.translator.translate_batch(
@@ -81,44 +46,29 @@ class _TraducteurFon:
         ).strip()
 
 
-def _charger_nllb() -> _TraducteurNLLB:
-    return _TraducteurNLLB()
-
-
 def _charger_fon() -> _TraducteurFon:
     return _TraducteurFon()
 
 
 def traduire(texte: str, src: str, tgt: str) -> str:
-    """Traduit entre « fr », « fon » et «yoruba » (codes application).
+    """Traduit entre français et fon.
 
     - identité ou texte vide → renvoyé tel quel ;
-    - fr ↔ fon → finanfa ; fr ↔ yoruba → NLLB ;
-    - fon ↔ yoruba (sans fr) → PaireNonSupportee.
+    - toute autre paire → PaireNonSupportee.
     """
     if src == tgt or not texte.strip():
         return texte
 
-    if "fon" in (src, tgt):
-        if {src, tgt} != {"fr", "fon"}:
-            raise PaireNonSupportee(
-                f"paire {src}→{tgt} sans modèle (traduisez via le fr)"
-            )
-        modele: object = obtenir("trad_fon")
-        entree, sortie = (
-            ("fra_Latn", "fon_Latn") if src == "fr" else ("fon_Latn", "fra_Latn")
-        )
-    else:
-        if src not in NLLB or tgt not in NLLB:
-            raise PaireNonSupportee(f"paire {src}→{tgt} sans modèle")
-        modele = obtenir("trad_yor")
-        entree, sortie = NLLB[src], NLLB[tgt]
-
+    if {src, tgt} != {"fr", "fon"}:
+        raise PaireNonSupportee(f"paire {src}→{tgt} non prise en charge")
+    modele: object = obtenir("trad_fon")
+    entree, sortie = (
+        ("fra_Latn", "fon_Latn") if src == "fr" else ("fon_Latn", "fra_Latn")
+    )
     traduit = modele.traduire(texte, entree, sortie)
     if not traduit:
         raise RuntimeError("traduction vide")
     return traduit
 
 
-enregistrer("trad_yor", _charger_nllb)
 enregistrer("trad_fon", _charger_fon)

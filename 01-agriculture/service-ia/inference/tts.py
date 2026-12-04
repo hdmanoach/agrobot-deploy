@@ -1,4 +1,4 @@
-"""TTS local : MMS-TTS (VITS, 36 M) pour fra / fon / yor → OGG Opus.
+"""TTS local : MMS-TTS (VITS) pour français / fon → OGG Opus.
 
 Sortie OGG/Opus (format des notes vocales WhatsApp) via ffmpeg, à partir
 du WAV 16 kHz produit par le modèle.
@@ -20,11 +20,6 @@ _MODELES = {
         "tts_fon",
         lambda: reglages.modele_tts_fon,
         lambda: reglages.revision_tts_fon,
-    ),
-    "yoruba": (
-        "tts_yor",
-        lambda: reglages.modele_tts_yor,
-        lambda: reglages.revision_tts_yor,
     ),
 }
 
@@ -104,7 +99,7 @@ def synthetiser(texte: str, langue: str) -> bytes:
     """Texte → octets audio OGG Opus pour WhatsApp.
 
     Français : Piper d'abord (~0,5 s), repli MMS-TTS si Piper échoue.
-    Fon / yoruba : MMS-TTS (pas d'équivalent Piper pour ces langues).
+    Fon : MMS-TTS (pas d'équivalent Piper pour cette langue).
     """
     entree = _MODELES.get(langue)
     if entree is None:

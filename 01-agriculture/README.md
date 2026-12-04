@@ -17,7 +17,7 @@ et perd du revenu.
 
 1. **API REST** — `GET /prix?produit=soja&commune=Bohicon` : comparatif date + source.
 2. **Démo WhatsApp-like** — `GET /demo` : chat texte/voix, sélecteur
-   FR/fon/yoruba, GPS, prévisions et 5 marchés les plus proches après partage
+   FR/fon, GPS, historique des prix et 5 marchés les plus proches après partage
    de position.
 3. **Canaux** — webhook Meta WhatsApp Cloud API (texte + audio) + repli Twilio sandbox.
 4. **Orchestrateur multilingue** — STT → extraction → prix en base → TTS, chaque maillon dégrade proprement.
@@ -61,7 +61,7 @@ python -m pytest -v
 | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | Vérification webhook Meta | Recette |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Sandbox Twilio (repli) | Canal de secours |
 | `GEMINI_API_KEY` | Phrases complexes + langue | Mode `auto`/`llm` |
-| `HF_TOKEN` | STT, traduction, TTS (Inference API) | Notes vocales / fon / yoruba |
+| `HF_TOKEN` | STT, détection de langue, TTS (Inference API) | Notes vocales en français ou fon |
 | `EXTRACTION_MODE` | `auto` (déf.) \| `mots-cles` \| `llm` | Choix du mode |
 | `AGROFLUX_API_KEY` | Clé gratuite AgroFlux (`/api/access`) | Import des prix réels |
 | `AGROFLUX_BASE_URL` | `https://agrofluxdata.com` (défaut) | Scraping / API |
@@ -78,10 +78,10 @@ seulement, canal console (réponses dans les logs).
 ## Données qui quittent l'application
 
 - **Hugging Face Inference API** : les notes vocales sont envoyées à Whisper
-  (ASR); le texte non reconnu localement comme français peut être envoyé au
-  classifieur de langue et à NLLB
-  (yoruba/français); le texte de réponse est envoyé à MMS-TTS pour générer
-  l'audio en fon ou yoruba. Les étapes inutiles ou non prises en charge sont
+  (ASR); le texte non reconnu localement comme français ou fon peut être envoyé
+  au classifieur de langue; le texte de réponse est envoyé à MMS-TTS pour
+  générer l'audio en fon. Toute langue non prise en charge retombe sur le
+  français. Les étapes inutiles sont
   tracées comme ignorées.
 - **Google Gemini** : reçoit l'audio uniquement si la transcription Hugging Face
   échoue. Pour l'extraction complexe, il reçoit le message texte et les listes
@@ -188,3 +188,10 @@ vers locale → TTS → envoi. Chaque maillon dégrade proprement (repli texte F
 ## Démo
 
 [Lien vers la vidéo ou les captures, et la présentation de la plénière du 28 novembre 2026]
+
+Dans la démo, la langue de réponse vocale suit la langue détectée (français ou
+fon). Le bouton **Passer en français / Passer en fon** choisit explicitement la
+langue des réponses suivantes et sert aussi d'indice pour transcrire les
+prochaines notes vocales. Sans choix manuel, la détection reste automatique ;
+une langue non prise en charge retombe sur le français. Le texte des réponses
+reste en français.

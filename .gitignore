@@ -21,3 +21,6 @@ reports/
 *.pkl
 .DS_Store
 *-journal
+
+# Histoire locale des éditeurs
+.history/

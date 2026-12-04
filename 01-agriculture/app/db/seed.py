@@ -59,7 +59,7 @@ def seed(session: Session) -> dict[str, int]:
     session.flush()
     marches = {m.nom: m for m in session.scalars(select(Marche)).all()}
 
-    # 3. Produits (avec synonymes fr/fon/yoruba)
+    # 3. Produits (synonymes français/fon ; la colonne historique est conservée)
     for ligne in _lire_csv("produits.csv"):
         session.add(
             Produit(

@@ -71,7 +71,7 @@ def test_stt_succes(monkeypatch):
 def test_traduire_succes_et_referme_disjoncteur(monkeypatch):
     _activer(monkeypatch)
     _installer(monkeypatch, _json(200, {"texte": "Bonjour"}))
-    assert ia_client.traduire_service("Bawo", "yoruba", "fr") == "Bonjour"
+    assert ia_client.traduire_service("Bawo", "fon", "fr") == "Bonjour"
     assert ia_client._disjoncteur_jusqua == 0.0
 
 
@@ -153,7 +153,7 @@ def test_tts_francais_via_service(monkeypatch):
 def test_traduction_fon_via_service(monkeypatch):
     _activer(monkeypatch)
     _installer(monkeypatch, _json(200, {"texte": "Quel est le prix du soja ?"}))
-    # paire non supportée par NLLB → le service prend le relais
+    # la traduction locale du fon passe par le service IA
     assert (
         traduction_voix.traduire("kpo wa olin?", src="fon", tgt="fr")
         == "Quel est le prix du soja ?"
@@ -200,7 +200,7 @@ def test_etapes_ia_tracees_sans_fuite_de_cle(monkeypatch):
     trace = new_trace(message_type="audio")
     with bind_trace(trace):
         traduction_voix.stt(AUDIO_OGG)
-        traduction_voix.traduire("Bawo", "yoruba", "fr")
+        traduction_voix.traduire("Bawo", "fon", "fr")
         traduction_voix.tts("Bonjour", "fon")
 
     etapes = {

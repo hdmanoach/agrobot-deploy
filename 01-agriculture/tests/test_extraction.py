@@ -45,6 +45,12 @@ def test_extraction_complete(session, donnees):
     assert demande["langue"] == "fr"
 
 
+def test_ancien_synonyme_yoruba_n_est_plus_extrait(session, donnees):
+    """Les synonymes yoruba historiques ne sont plus une langue supportée."""
+    demande = extraire_demande("iresi", session)
+    assert demande["produit"] is None
+
+
 def test_extraction_sans_accents(session, donnees):
     """« MAIS » et « Bohicon » sans tenir compte de la casse/accents."""
     demande = extraire_demande("Prix du MAIS a BOHICON", session)

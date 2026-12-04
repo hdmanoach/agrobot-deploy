@@ -240,6 +240,13 @@ class TestTexteTraduire:
         )
         assert reponse.status_code == 422
 
+    def test_422_yoruba_non_supporte(self, client):
+        reponse = client.post(
+            "/texte/traduire",
+            json={"texte": "x", "src": "yoruba", "tgt": "fr"},
+        )
+        assert reponse.status_code == 422
+
     def test_422_texte_vide(self, client):
         reponse = client.post(
             "/texte/traduire", json={"texte": "   ", "src": "fr", "tgt": "fon"}

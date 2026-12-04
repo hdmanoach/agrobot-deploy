@@ -16,8 +16,8 @@ services:
       SERVICE_IA_CLE: ${SERVICE_IA_CLE:?définir SERVICE_IA_CLE (voir .env.example)}
       AI_MAX_CONCURRENT: "1"
       REQUETES_PAR_MINUTE: "120"
-      # Charge les 7 modèles en tâche de fond au démarrage (~10 Go, non
-      # bloquant : /health reste réceptif pendant le chargement)
+      # Charge les modèles en tâche de fond au démarrage ; /health reste
+      # réceptif pendant le chargement.
       PRECHAUFFER_DEMARRAGE: "true"
       # 8 cores dispo : le bridage à 1 thread rendait TTS/traduction/ASR
       # ~3× plus lents (TTS fon 14 s → ~5 s). 4 threads : concurrence=1
@@ -38,7 +38,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
-    # ~10 Go de RAM une fois les modèles chargés (lazy)
+    # Ajuster selon la consommation mémoire mesurée sur la machine cible.
     mem_limit: 12g
     restart: unless-stopped
 

@@ -132,7 +132,7 @@ def test_reponse_texte_en_fon_traduite_et_audio(monkeypatch, session, donnees):
 
 
 def test_lieu_perdu_par_traduction_recupere_sur_source(monkeypatch, session, donnees):
-    """NLLB perd « Bohicon » de la traduction → relance sur le texte source.
+    """La traduction perd « Bohicon » → relance l'extraction sur le texte source.
 
     Le texte fon contient l'alias « bo li co » : l'extraction sur l'original
     retrouve la commune et la réponse contient bien le prix de Bohicon.
@@ -174,10 +174,10 @@ def test_lieu_perdu_par_traduction_recupere_sur_source(monkeypatch, session, don
     assert len(canal.audios) == 1
 
 
-def test_langue_fon_initiale_reste_pour_les_tours_suivants(
+def test_langue_reponse_suit_la_detection_de_chaque_tour(
     monkeypatch, session, donnees
 ):
-    """Un fon déjà choisi reste la langue vocale des tours suivants."""
+    """Un message français repasse la réponse vocale en français après le fon."""
     import app.services.traduction_voix as tv
 
     monkeypatch.setattr(
@@ -220,8 +220,7 @@ def test_langue_fon_initiale_reste_pour_les_tours_suivants(
         session=session,
     )
 
-    # Les deux vocal sont en fon (langue d'initiation), pas en FR
-    assert langues_tts == ["fon", "fon"]
+    assert langues_tts == ["fon", "fr"]
     # Les deux textes restent en français
     assert "400 FCFA" in canal_audio.dernier_texte
     assert "400 FCFA" in canal_texte.dernier_texte
@@ -280,14 +279,76 @@ def test_vocal_fon_apres_message_texte_fr_repond_en_fon(
 
 
 def test_detection_langue_locale_sans_token_hf(monkeypatch, session, donnees):
-    """Caractères fon/yoruba détectés localement (HF coupé par conftest)."""
+    """Le fon est détecté localement ; le yoruba retombe sur le français."""
     from app.services.traduction_voix import detecter_langue
 
     assert detecter_langue("afin lɛ ɔɔɖ") == "fon"
-    assert detecter_langue("báwo ṣé") == "yoruba"
-    # même avec un mot français dedans, les caractères yoruba priment
-    assert detecter_langue("ṣé prix") == "yoruba"
+    assert detecter_langue("báwo ṣé") == "fr"
+    assert detecter_langue("ṣé prix") == "fr"
     assert detecter_langue("Bonjour, quel est le prix du soja ?") == "fr"
+
+
+def test_yoruba_detecte_retourne_une_voix_francaise(
+    monkeypatch, session, donnees
+):
+    import app.services.traduction_voix as tv
+
+    monkeypatch.setattr(tv, "stt", lambda audio, langue=None: ("prix soja Bohicon", "yoruba"))
+    langues_tts: list[str] = []
+    monkeypatch.setattr(
+        tv, "tts", lambda texte, langue: (langues_tts.append(langue) or b"AUDIO")
+    )
+
+    canal = FauxCanal()
+    langue_reponse = traiter_message(
+        "22990000011",
+        texte=None,
+        latitude=None,
+        longitude=None,
+        est_audio=True,
+        audio_bytes=b"ENTREE_OGG",
+        canal=canal,
+        session=session,
+    )
+
+    assert langue_reponse == "fr"
+    assert langues_tts == ["fr"]
+    assert "400 FCFA" in canal.dernier_texte
+
+
+def test_choix_manuel_de_langue_remplace_la_detection(
+    monkeypatch, session, donnees
+):
+    import app.services.traduction_voix as tv
+
+    monkeypatch.setattr(
+        tv, "stt", lambda audio, langue=None: ("prix soja Bohicon", "fon")
+    )
+    monkeypatch.setattr(
+        tv,
+        "traduire",
+        lambda texte, src, tgt: f"[FON]{texte}" if tgt == "fon" else texte,
+    )
+    langues_tts: list[str] = []
+    monkeypatch.setattr(
+        tv, "tts", lambda texte, langue: (langues_tts.append(langue) or b"AUDIO")
+    )
+
+    canal = FauxCanal()
+    langue_reponse = traiter_message(
+        "22990000012",
+        texte=None,
+        latitude=None,
+        longitude=None,
+        est_audio=True,
+        audio_bytes=b"ENTREE_OGG",
+        langue_reponse="fr",
+        canal=canal,
+        session=session,
+    )
+
+    assert langue_reponse == "fr"
+    assert langues_tts == ["fr"]
 
 
 def test_stt_indispondable_repli_bientot(monkeypatch, session, donnees):
@@ -333,7 +394,7 @@ def test_tts_echoue_repli_texte(monkeypatch, session, donnees):
 
 
 def test_traduction_echoue_garde_le_fr(monkeypatch, session, donnees):
-    """Si NLLB tombe, on répond en français — pas d'erreur au canal."""
+    """Si la traduction tombe, on répond en français — pas d'erreur au canal."""
     import app.services.traduction_voix as tv
 
     def _traduire_echoue(texte, src, tgt):

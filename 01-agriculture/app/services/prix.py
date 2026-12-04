@@ -21,7 +21,7 @@ def normaliser(texte: str) -> str:
 
 
 def trouver_produit(session: Session, texte: str) -> Produit | None:
-    """Cherche un produit par son nom ou un synonyme (fr/fon/yoruba)."""
+    """Cherche un produit par son nom ou un synonyme."""
     cible = normaliser(texte)
     if not cible:
         return None

@@ -1,4 +1,4 @@
-"""Endpoint texte : traduction fr / fon / yoruba."""
+"""Endpoint texte : traduction français / fon."""
 
 import json
 import logging
@@ -14,7 +14,7 @@ logger = logging.getLogger("service.ia.texte")
 
 router = APIRouter(prefix="/texte", tags=["texte"], dependencies=[Depends(proteger)])
 
-Langue = Literal["fr", "fon", "yoruba"]
+Langue = Literal["fr", "fon"]
 
 
 class TraduireCorps(BaseModel):
@@ -36,7 +36,7 @@ class TraduireReponse(BaseModel):
     response_model=TraduireReponse,
     summary="Traduire un texte",
     description=(
-        "Traduction locale (NLLB pour yoruba, finanfa pour fon). Les "
+        "Traduction locale français/fon (finanfa). Les "
         "marqueurs {produit}/{marche}/{prix}/{date} doivent passer une "
         "occurrence exactement, sinon 422 traduction_invalide."
     ),

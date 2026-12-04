@@ -58,8 +58,8 @@ class TestDevinerLangue:
     def test_fon_caracteres(self):
         assert deviner_langue("afin lɛ ɔɔɖ") == "fon"
 
-    def test_yoruba_caracteres(self):
-        assert deviner_langue("báwo ṣé") == "yoruba"
+    def test_langue_non_supportee_retombe_sur_francais(self):
+        assert deviner_langue("báwo ṣé") == "fr"
 
     def test_defaut_francais(self):
         assert deviner_langue("lorem ipsum") == "fr"
@@ -68,8 +68,8 @@ class TestDevinerLangue:
         assert deviner_langue("") == "fr"
         assert deviner_langue("   ") == "fr"
 
-    def test_priorite_yoruba_sur_marqueur_fr(self):
-        assert deviner_langue("ṣé prix") == "yoruba"
+    def test_caracteres_non_supportes_ne_remplacent_pas_le_francais(self):
+        assert deviner_langue("ṣé prix") == "fr"
 
 
 class TestTranscrire:
@@ -105,39 +105,38 @@ class TestTranscrire:
         with pytest.raises(ValueError, match="vide"):
             asr.transcrire(b"audio")
 
-    def test_sans_indice_sonde_les_adapters_locaux(self, pcm_faussaire):
+    def test_sans_indice_sonde_seulement_fr_et_fon(self, pcm_faussaire):
         """Texte français sans indice → le candidat fon le plus confiant gagne."""
         inference.reinitialiser()
         fake = FakeASR(
-            reponses={"fra": "na by w do", "fon": "nabí nɔ ɖo", "yor": "na by wo"},
-            confiances={"fra": 0.94, "fon": 0.96, "yor": 0.94},
+            reponses={"fra": "na by w do", "fon": "nabí nɔ ɖo"},
+            confiances={"fra": 0.94, "fon": 0.96},
         )
         inference.enregistrer("asr", lambda: fake)
         texte, langue = asr.transcrire(b"audio")
         assert (texte, langue) == ("nabí nɔ ɖo", "fon")
-        assert fake.appels == ["fra", "fon", "yor"]
+        assert fake.appels == ["fra", "fon"]
 
-    def test_deux_candidats_locaux_la_confiance_arbitre(self, pcm_faussaire):
-        """Fon et yoruba se reconnaissent → le plus confiant l'emporte."""
+    def test_texte_non_reconnu_reste_en_francais(self, pcm_faussaire):
         inference.reinitialiser()
         fake = FakeASR(
             reponses={
-                "fra": "na by wo",
-                "fon": "nabí nɔ ɖo",
-                "yor": "báwo ṣé nọ",
+                "fra": "texte non reconnu",
+                "fon": "texte non reconnu",
             },
-            confiances={"fra": 0.87, "fon": 0.86, "yor": 0.89},
+            confiances={"fra": 0.87, "fon": 0.86},
         )
         inference.enregistrer("asr", lambda: fake)
         texte, langue = asr.transcrire(b"audio")
-        assert (texte, langue) == ("báwo ṣé nọ", "yoruba")
+        assert (texte, langue) == ("texte non reconnu", "fr")
+        assert fake.appels == ["fra", "fon"]
 
     def test_candidat_local_moins_confiant_que_le_francais(self, pcm_faussaire):
         """Un candidat local moins confiant que fra ne doit pas l'emporter."""
         inference.reinitialiser()
         fake = FakeASR(
-            reponses={"fra": "xyz abc", "fon": "nɔ ɖo", "yor": "xyz abc"},
-            confiances={"fra": 0.97, "fon": 0.95, "yor": 0.95},
+            reponses={"fra": "xyz abc", "fon": "nɔ ɖo"},
+            confiances={"fra": 0.97, "fon": 0.95},
         )
         inference.enregistrer("asr", lambda: fake)
         texte, langue = asr.transcrire(b"audio")
@@ -147,7 +146,7 @@ class TestTranscrire:
         """Aucun adapter local ne se reconnaît → transcription française."""
         inference.reinitialiser()
         fake = FakeASR(
-            reponses={"fra": "xyz abc", "fon": "xyz abc", "yor": "xyz abc"},
+            reponses={"fra": "xyz abc", "fon": "xyz abc"},
         )
         inference.enregistrer("asr", lambda: fake)
         texte, langue = asr.transcrire(b"audio")
@@ -183,21 +182,9 @@ class TestTraduire:
         sortie = traduction.traduire("bonjour", "fr", "fon")
         assert sortie == "FON|fra_Latn->fon_Latn|bonjour"
 
-    def test_yoruba_fr_utilise_nllb(self):
-        inference.reinitialiser()
-        inference.enregistrer("trad_yor", lambda: FakeTrad("NLLB"))
-        sortie = traduction.traduire("báwo", "yoruba", "fr")
-        assert sortie == "NLLB|yor_Latn->fra_Latn|báwo"
-
-    def test_fr_yoruba_nllb(self):
-        inference.reinitialiser()
-        inference.enregistrer("trad_yor", lambda: FakeTrad("NLLB"))
-        sortie = traduction.traduire("bonjour", "fr", "yoruba")
-        assert sortie == "NLLB|fra_Latn->yor_Latn|bonjour"
-
-    def test_paire_fon_yoruba_rejetee(self):
+    def test_yoruba_non_supporte(self):
         with pytest.raises(traduction.PaireNonSupportee):
-            traduction.traduire("texte", "fon", "yoruba")
+            traduction.traduire("báwo", "yoruba", "fr")
 
     def test_traduction_vide_leve(self):
         inference.reinitialiser()
@@ -243,10 +230,14 @@ class TestSynthetiser:
         audio = tts.synthetiser("bonjour", "fr")
         assert audio[:4] == b"OggS"
 
-    def test_toutes_langues_tts(self):
+    def test_fr_et_fon_tts(self):
         inference.reinitialiser()
-        for cle in ("tts_fr", "tts_fon", "tts_yor"):
+        for cle in ("tts_fr", "tts_fon"):
             inference.enregistrer(cle, lambda: FakeTTS())
-        for langue in ("fr", "fon", "yoruba"):
+        for langue in ("fr", "fon"):
             cle = tts._MODELES[langue][0]
             assert inference.obtenir(cle) is not None
+
+    def test_yoruba_tts_non_supporte(self):
+        with pytest.raises(tts.LangueNonSupportee):
+            tts.synthetiser("bonjour", "yoruba")

@@ -317,7 +317,6 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
     <select id="lang" aria-label="Langue de l'interface">
       <option value="fr">FR</option>
       <option value="fon">FON</option>
-      <option value="yoruba">YOR</option>
     </select>
   </header>
 
@@ -362,18 +361,17 @@ button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focu
 
 <script>
 "use strict";
-/* ===== i18n (fr par défaut — fon / yoruba prêts) ===== */
+/* ===== i18n (français et fon) ===== */
 const I18N = {
   fr: {
     online: "en ligne", typing: "écrit…", placeholder: "Message",
     today: "Aujourd'hui", banner: "Simulation de démonstration, pas WhatsApp",
     sharePos: "📍 Position partagée",
-    sysPos: "Position enregistrée. Demandez « marche le plus proche ».",
+    sysPos: "Position enregistrée. Demandez « les marchés les plus proches ».",
     sysPosFail: "Position refusée ou indisponible.",
     sysErr: "Réseau indisponible, réessayez",
     retry: "Réessayer", close: "Fermer",
-    chips: ["Prix du soja", "Prix du riz", "Marché le plus proche", "Changer de langue"],
-    langSwitch: "Langue : français",
+    chips: ["Prix du soja", "Prix du riz", "Marché le plus proche"],
     voiceFail: "Note vocale non envoyée — réessayez.",
     voiceStt: "Transcription indisponible (service occupé). Réessayez dans un instant, ou envoyez un texte.",
     needHttps: "Micro et GPS nécessitent HTTPS (ngrok) ou localhost.",
@@ -390,12 +388,11 @@ const I18N = {
     today: "Oyì",
     banner: "Símúlásíòn, kákà WhatsApp",
     sharePos: "📍 Ata do nù",
-    sysPos: "Ata do nù. Bɔ wá: « marche le plus proche ».",
+    sysPos: "Ata do nù. Bɔ wá: « les marchés les plus proches ».",
     sysPosFail: "A kàn tán ata do nù.",
     sysErr: "Nétɛ̀wò kùnà, gbè kán o",
     retry: "Gbè kán", close: "Tì",
-    chips: ["Wà àjé soja", "Wà àjé rice", "Marché tó sùn", "Yí oríṣì"],
-    langSwitch: "Èdè: fon",
+    chips: ["Wà àjé soja", "Wà àjé rice", "Marché tó sùn"],
     voiceFail: "A kàn fi ohùn rán — gbè kán.",
     voiceStt: "A kàn sọ̀wọ́n ohùn — gbè kán lẹ́yìn ìṣẹ́lẹ̀.",
     needHttps: "Ohùn àti GPS ní HTTPS (ngrok) tàbí localhost.",
@@ -406,29 +403,9 @@ const I18N = {
     prevEmpty: "Kò sí data tó púpọ̀ fún àwòrán.",
     prevTitre: "Àwọn òwò (FCFA)"
   },
-  yoruba: {
-    online: "ní ó lè", typing: "ń kọ…", placeholder: "Àkọsílẹ̀",
-    today: "Lónìí",
-    banner: "Ìwé àkọsílẹ̀, kìí ṣe WhatsApp",
-    sharePos: "📍 Ipò ti pín",
-    sysPos: "Ipò ti fọwọ́ sílẹ̀. Bẹ̀ wọ́n: « ṣòkè tó súnmọ́ ».",
-    sysPosFail: "Ipò kò gba.",
-    sysErr: "Nẹ́tíwọ́kù kùnà, gbìyànjú lẹ́ẹ̀kan sí i",
-    retry: "Gbìyànjú", close: "Tí",
-    chips: ["Oje soja", "Oje èsùn", "Ọjà tó súnmọ́", "Àyàmo ìwé"],
-    langSwitch: "Èdè: yorùbá",
-    voiceFail: "Ohùn kò rán — gbìyànjú.",
-    voiceStt: "Àkọsílẹ̀ ohùn kò sí — gbìyànjú lẹ́ẹ̀kan sí i.",
-    needHttps: "Ohùn àti GPS ní HTTPS (ngrok) tàbí localhost.",
-    emptyPos: "Mo ní ipò rẹ.",
-    welcome: "Báwo! Mo jẹ́ AgroBot.\nBí wá:\n• Oje soja sí Bohicon\nMi kò ní oje àìsí.",
-    listen: "Mo ń tẹ̀síwájú…",
-    prev: "📈 Àwọn òwò",
-    prevEmpty: "Kò sí dátà tó púpọ̀ fún àwòrán.",
-    prevTitre: "Ìtẹ̀síwájú òwò (FCFA)"
-  }
 };
 let lang = "fr";
+let langueManuelle = false;
 const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.fr[k] || k;
 
 /* ===== État ===== */
@@ -443,6 +420,7 @@ const errtext = document.getElementById("errtext");
 const hiddenAudio = document.getElementById("hiddenAudio");
 
 let position = null;          // {latitude, longitude}
+let nouvelleConversation = true;
 let busy = false;
 let lastAction = null;        // pour Réessayer
 let recorder = null, recChunks = [], recordingStarting = false;
@@ -699,11 +677,11 @@ function majChips() {
   btnMarche.addEventListener("click", () => envoyerTexte("marchés les plus proches"));
   chipsEl.appendChild(btnMarche);
 
-  // Bouton 2 : Changer de langue (cycle fr → fon → yoruba)
+  // Le choix s'applique à la prochaine réponse vocale et aux suivantes.
   const btnLang = document.createElement("button");
   btnLang.type = "button";
   btnLang.className = "langue";
-  btnLang.textContent = t("langSwitch");
+  btnLang.textContent = lang === "fon" ? "Passer en français" : "Passer en fon";
   btnLang.addEventListener("click", () => { cycleLangue(); });
   chipsEl.appendChild(btnLang);
 }
@@ -715,18 +693,16 @@ function versApi(label) {
     "Marché le plus proche": "Marché le plus proche",
     "Wà àjé soja": "prix soja Bohicon",
     "Wà àjé rice": "prix riz Cotonou",
-    "Marché tó sùn": "Marché le plus proche",
-    "Oje soja": "prix soja Bohicon",
-    "Oje èsùn": "prix riz Cotonou",
-    "Ọjà tó súnmọ́": "Marché le plus proche"
+    "Marché tó sùn": "Marché le plus proche"
   };
   return map[label] || label;
 }
 function cycleLangue() {
-  const ordre = ["fr", "fon", "yoruba"];
-  lang = ordre[(ordre.indexOf(lang) + 1) % 3];
+  langueManuelle = true;
+  lang = lang === "fon" ? "fr" : "fon";
   document.getElementById("lang").value = lang;
   appliquerLangue();
+  ajouterSysteme("Les prochaines réponses vocales seront en " + lang + ".");
 }
 function appliquerLangue() {
   document.getElementById("banner").textContent = t("banner");
@@ -754,7 +730,8 @@ document.getElementById("errretry").addEventListener("click", () => {
 });
 
 async function appelerChat(message, started) {
-  const body = { message, nouvelle_conversation: false };
+  const body = { message, nouvelle_conversation: nouvelleConversation };
+  if (langueManuelle) body.langue_reponse = lang;
   if (position) { body.latitude = position.latitude; body.longitude = position.longitude; }
   let traceCompleted = false;
   try {
@@ -770,6 +747,7 @@ async function appelerChat(message, started) {
       traceCompleted = true;
       throw new Error("HTTP " + r.status);
     }
+    nouvelleConversation = false;
     return { data, traceId }; // data: { reponse, reponse_audio, audio_reponse_base64, trace_id, extraits }
   } catch (error) {
     if (!traceCompleted) terminerMesureTrace(null, started);
@@ -789,6 +767,11 @@ async function envoyerTexte(message) {
   try {
     const { data, traceId } = await appelerChat(message, traceStarted);
     cacherTyping();
+    if (!langueManuelle && data.langue_reponse) {
+      lang = data.langue_reponse === "fon" ? "fon" : "fr";
+      document.getElementById("lang").value = lang;
+      appliquerLangue();
+    }
     const row = ajouterBot(data.reponse || "");
     row.querySelector(".tick") && row.querySelector(".tick").remove();
     // coches : passage sent → read
@@ -822,6 +805,8 @@ async function envoyerAudio(blob) {
     const fd = new FormData();
     const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
     fd.append("fichier", blob, "note." + ext);
+    fd.append("nouvelle_conversation", String(nouvelleConversation));
+    if (langueManuelle) fd.append("langue_reponse", lang);
     const r = await fetch("/chat/voice", { method: "POST", body: fd });
     const data = await r.json();
     const traceId = extraireTraceId(data, r.headers.get("X-Trace-Id"));
@@ -830,7 +815,13 @@ async function envoyerAudio(blob) {
       traceCompleted = true;
       throw new Error(data.detail || "HTTP " + r.status);
     }
+    nouvelleConversation = false;
     cacherTyping();
+    if (!langueManuelle && data.langue_reponse) {
+      lang = data.langue_reponse === "fon" ? "fon" : "fr";
+      document.getElementById("lang").value = lang;
+      appliquerLangue();
+    }
     // Transcription + langue détectées : l'utilisateur voit CE QUI A ÉTÉ COMPRIS
     let info = "";
     if (data.transcription && data.reponse && data.transcription !== data.reponse) {
@@ -875,7 +866,7 @@ if (traceDebug) tracePanel.hidden = false;
 /* Badge langue coloré */
 function badgeLang(l) {
   if (!l) return "";
-  const col = { fr: "#0ea5e9", fon: "#16a34a", yoruba: "#f59e0b" };
+  const col = { fr: "#0ea5e9", fon: "#16a34a" };
   const bg = col[l] || "#64748b";
   return ` <span style="background:${bg};color:#fff;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">${l.toUpperCase()}</span>`;
 }
@@ -1161,9 +1152,10 @@ sendBtn.addEventListener("click", () => {
 
 /* ===== Langue ===== */
 document.getElementById("lang").addEventListener("change", (e) => {
+  langueManuelle = true;
   lang = e.target.value;
   appliquerLangue();
-  ajouterSysteme(t("langSwitch"));
+  ajouterSysteme("Les prochaines réponses vocales seront en " + lang + ".");
 });
 
 /* ===== Init ===== */

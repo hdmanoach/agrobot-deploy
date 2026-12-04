@@ -11,8 +11,9 @@ Démo coach :
 
 import base64
 import logging
+from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -36,7 +37,7 @@ class ChatEntrant(BaseModel):
     message: str = Field(
         ...,
         examples=["prix soja Bohicon", "combien coûte le maïs à Bohicon ?"],
-        description="Texte du producteur (fr / fon / yoruba)",
+        description="Texte du producteur (français ou fon)",
     )
     latitude: float | None = Field(
         None, examples=[6.63], description="GPS optionnel (comme une position partagée)"
@@ -48,12 +49,16 @@ class ChatEntrant(BaseModel):
         False,
         description="true = nouvelle conversation (oublie produit/commune/GPS)",
     )
+    langue_reponse: Literal["fr", "fon"] | None = Field(
+        None, description="Langue vocale préférée ; absente = langue détectée"
+    )
 
 
 class ChatSortant(BaseModel):
     """Réponse de l'assistant, prête à être affichée.
 
-    Texte toujours en français ; vocal optionnel (langue d'initiation).
+    Texte toujours en français ; vocal optionnel selon la langue détectée ou
+    le choix manuel.
     """
 
     reponse: str = Field(..., description="Texte renvoyé au producteur (FR)")
@@ -72,6 +77,9 @@ class ChatSortant(BaseModel):
         None,
         description="ID de trace pour le panneau debug (?debug=1)",
     )
+    langue_reponse: Literal["fr", "fon"] = Field(
+        "fr", description="Langue choisie ou détectée pour la réponse vocale"
+    )
 
 
 class ChatVoixSortant(ChatSortant):
@@ -80,7 +88,9 @@ class ChatVoixSortant(ChatSortant):
     transcription: str = Field(
         "", description="Ce que le STT a compris de la note vocale"
     )
-    langue_detectee: str = Field("fr", description="fr | fon | yoruba")
+    langue_detectee: Literal["fr", "fon"] = Field(
+        "fr", description="Langue reconnue ou forcée par le choix manuel"
+    )
 
 
 def _audio_du_canal(canal: SimulationCanal) -> tuple[str | None, str]:
@@ -124,12 +134,13 @@ def chat(
 
     canal = SimulationCanal()
 
-    traiter_message(
+    langue_reponse = traiter_message(
         DESTINATAIRE_SIMULATION,
         texte=corps.message,
         latitude=corps.latitude,
         longitude=corps.longitude,
         est_audio=False,
+        langue_reponse=corps.langue_reponse,
         canal=canal,
         session=session,
     )
@@ -145,6 +156,7 @@ def chat(
         audio_reponse_mime=audio_mime,
         extraits=canal.textes,
         trace_id=trace.trace_id if trace else None,
+        langue_reponse=langue_reponse,
     )
 
 
@@ -156,13 +168,18 @@ _MAX_OCTETS_AUDIO = 5 * 1024 * 1024  # 5 Mo
     response_model=ChatVoixSortant,
     summary="Simuler une note vocale WhatsApp",
     description=(
-        "Upload d'un fichier audio (.ogg, .wav, .mp3…) → transcription (HF) "
+        "Upload d'un fichier audio (.ogg, .wav, .mp3…) → transcription "
         "→ comparatif des prix → réponse texte (+ vocal si dispo). "
-        "Nécessite HF_TOKEN pour la transcription."
+        "La transcription utilise le service local ou les replis configurés."
     ),
 )
 async def chat_voice(
     fichier: UploadFile = File(..., description="Note vocale (ogg/wav/mp3)"),
+    langue_reponse: Literal["fr", "fon"] | None = Form(
+        None,
+        description="Langue préférée ; guide la transcription et la réponse vocale",
+    ),
+    nouvelle_conversation: bool = Form(False),
     session: Session = Depends(get_session),
 ) -> ChatVoixSortant:
     octets = await fichier.read()
@@ -179,11 +196,14 @@ async def chat_voice(
     if len(octets) > _MAX_OCTETS_AUDIO:
         raise HTTPException(413, "Audio trop volumineux (max 5 Mo).")
 
+    if nouvelle_conversation:
+        _oublier_positions()
+
     # 1. STT — échec → message court, pas de crash ni de JSON d'API
     try:
         from app.services.traduction_voix import stt
 
-        transcription, langue = stt(octets)
+        transcription, langue = stt(octets, langue=langue_reponse)
         set_language(langue)
     except Exception as exc:  # noqa: BLE001
         logger.error("STT échoué; réponse générique renvoyée")
@@ -201,13 +221,14 @@ async def chat_voice(
     # (pas d'oubli de contexte : conversation multi-tours, comme /chat)
     # Il renvoie le texte FR + la note vocale dans la langue d'initiation.
     canal = SimulationCanal()
-    traiter_message(
+    langue_active = traiter_message(
         DESTINATAIRE_SIMULATION,
         texte=transcription,
         latitude=None,
         longitude=None,
         est_audio=False,  # déjà transcrit → pas de 2e STT
         langue=langue,  # langue du STT → langue d'initiation si 1er message
+        langue_reponse=langue_reponse,
         canal=canal,
         session=session,
     )
@@ -224,5 +245,6 @@ async def chat_voice(
         extraits=canal.textes,
         transcription=transcription,
         langue_detectee=langue,
+        langue_reponse=langue_active,
         trace_id=trace.trace_id if trace else None,
     )

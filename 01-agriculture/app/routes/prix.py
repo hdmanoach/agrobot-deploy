@@ -35,7 +35,7 @@ def _serialiser_releve(releve: RelevePrix) -> dict:
 @router.get("/prix")
 def consulter_prix(
     produit: str = Query(
-        ..., min_length=1, description="Nom du produit (fr/fon/yoruba)"
+        ..., min_length=1, description="Nom du produit (français/fon)"
     ),
     commune: str | None = Query(None, description="Commune du producteur"),
     lat: float | None = Query(None, description="Latitude du point GPS"),
