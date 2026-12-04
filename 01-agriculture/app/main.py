@@ -118,6 +118,7 @@ app = FastAPI(
     version="0.4.0",
     summary="Assistant agricole Bénin — prix des vivriers, sans prix inventé.",
     lifespan=lifespan,
+    telemetry={"tracing": False, "metrics": False, "logs": False},
     description=(
         "## 🌽 Assistant agricole pour producteurs béninois\n\n"
         "| Étape | Détail |\n|---|---|\n"
