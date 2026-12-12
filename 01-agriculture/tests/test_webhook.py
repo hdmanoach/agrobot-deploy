@@ -149,7 +149,7 @@ def test_audio_repond_bientot(client, donnees):
 
 
 def test_position_gps(client, donnees):
-    """Position partagée → mémorisée, puis demande sans commune traitée."""
+    """La GPS ne remplace pas la commune demandée avant la recherche de prix."""
     params_gps = {
         "Body": "",
         "From": "whatsapp:+22990000001",
@@ -173,6 +173,19 @@ def test_position_gps(client, donnees):
         "/webhook/whatsapp",
         data=params_texte,
         headers={"X-Twilio-Signature": _signature(params_texte)},
+    )
+    assert r.status_code == 200
+    assert "commune" in client.canal.messages[-1][1].lower()
+
+    params_commune = {
+        "Body": "Bohicon",
+        "From": "whatsapp:+22990000001",
+        "NumMedia": "0",
+    }
+    r = client.post(
+        "/webhook/whatsapp",
+        data=params_commune,
+        headers={"X-Twilio-Signature": _signature(params_commune)},
     )
     assert r.status_code == 200
     assert "400 FCFA" in client.canal.messages[-1][1]

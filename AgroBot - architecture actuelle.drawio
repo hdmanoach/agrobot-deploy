@@ -1,0 +1,125 @@
+<mxfile host="app.diagrams.net" modified="2026-04-04T00:00:00.000Z" agent="Copilot" version="24.7.17" type="device">
+  <diagram id="agrobot-architecture" name="Architecture actuelle">
+    <mxGraphModel dx="1600" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="AgroBot — architecture actuelle du projet" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=26;fontStyle=1;fontColor=#2E1F6B;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1200" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" value="Vue d’après le code et les fichiers de configuration du dépôt. Les services externes et le tunnel sont conditionnels; leur état réel en production n’est pas vérifié ici." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=14;fontColor=#514B65;" vertex="1" parent="1">
+          <mxGeometry x="40" y="65" width="1500" height="35" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="render-lane" value="DÉMO EN LIGNE — API AgroBot sur Render (configuration du dépôt)" style="swimlane;html=1;startSize=32;rounded=1;horizontal=1;fillColor=#F4F2FC;swimlaneFillColor=#FFFFFF;strokeColor=#8F7BE8;fontColor=#2E1F6B;fontSize=16;fontStyle=1;align=left;spacingLeft=14;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="115" width="1520" height="485" as="geometry"/>
+        </mxCell>
+        <mxCell id="local-lane" value="MODE LOCAL — Docker Compose (pas de tunnel entre conteneurs)" style="swimlane;html=1;startSize=32;rounded=1;horizontal=1;fillColor=#F3F8F5;swimlaneFillColor=#FFFFFF;strokeColor=#68A982;fontColor=#24633A;fontSize=16;fontStyle=1;align=left;spacingLeft=14;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="620" width="1520" height="225" as="geometry"/>
+        </mxCell>
+        <mxCell id="example-lane" value="EXEMPLE INDICATIF — « prix du soja à Bohicon » (aucun prix inventé)" style="swimlane;html=1;startSize=32;rounded=1;horizontal=1;fillColor=#FFF8E8;swimlaneFillColor=#FFFFFF;strokeColor=#E0AE45;fontColor=#78520B;fontSize=16;fontStyle=1;align=left;spacingLeft=14;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="865" width="1520" height="205" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge-browser-api" value="HTTPS&#xa;/demo puis /chat ou /chat/voice" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#5B3FD0;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#403677;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="browser" target="api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-api-orch" value="requête texte ou audio" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#5B3FD0;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#403677;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="api" target="orchestrator">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-orch-db" value="lecture des relevés prix / marchés" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#4A7C59;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#315A3B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="orchestrator" target="database">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-agro-db" value="import / synchronisation&#xa;(pas à chaque demande)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8993A3;strokeWidth=2;dashed=1;dashPattern=8 4;endArrow=block;endFill=1;fontSize=10;fontColor=#596273;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.25;" edge="1" parent="1" source="agroflux" target="database">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-api-tunnel" value="voix / traduction si AI_SERVICE_URL configurée&#xa;X-API-Key (clé non représentée)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D08B24;strokeWidth=2;dashed=1;dashPattern=8 4;endArrow=block;endFill=1;fontSize=10;fontColor=#815410;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.85;entryX=0.4;entryY=0;" edge="1" parent="1" source="api" target="tunnel">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-tunnel-ai" value="transfert vers localhost:7860" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D08B24;strokeWidth=2;dashed=1;dashPattern=8 4;endArrow=block;endFill=1;fontSize=10;fontColor=#815410;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="tunnel" target="ai-service">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-fallback" value="repli selon clés et configuration&#xa;(STT / TTS; traduction limitée sans service IA)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8993A3;strokeWidth=2;dashed=1;dashPattern=8 4;endArrow=block;endFill=1;fontSize=10;fontColor=#596273;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.75;entryX=1;entryY=0.45;" edge="1" parent="1" source="api" target="fallback">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-whatsapp" value="webhooks conditionnels&#xa;(pas le canal /demo)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8993A3;strokeWidth=2;dashed=1;dashPattern=8 4;endArrow=block;endFill=1;fontSize=10;fontColor=#596273;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.45;entryX=0;entryY=0.9;" edge="1" parent="1" source="whatsapp" target="api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge-local-browser-api" value="HTTP /demo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#4A7C59;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#315A3B;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="local-browser" target="local-api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-local-api-db" value="SQLite local" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#4A7C59;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#315A3B;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="local-api" target="local-db">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="edge-local-api-ai" value="réseau Docker : service-ia:7860&#xa;X-API-Key si configurée" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#4A7C59;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#315A3B;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="local-api" target="local-ai">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="browser" value="&lt;b&gt;Producteur / jury&lt;/b&gt;&lt;br&gt;Navigateur web&lt;br&gt;ouvre la démo" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B3FD0;fontColor=#1F1B2E;fontSize=14;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="75" y="230" width="200" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="api" value="&lt;b&gt;API AgroBot&lt;/b&gt;&lt;br&gt;FastAPI sur Render&lt;br&gt;/demo · /chat · /chat/voice" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFEBFC;strokeColor=#5B3FD0;fontColor=#1F1B2E;fontSize=14;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="340" y="215" width="250" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="orchestrator" value="&lt;b&gt;Orchestrateur métier&lt;/b&gt;&lt;br&gt;Comprend produit / région&lt;br&gt;cherche dans les données&lt;br&gt;prépare la réponse" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FBF8F3;strokeColor=#8F7BE8;fontColor=#1F1B2E;fontSize=13;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="680" y="215" width="270" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="database" value="&lt;b&gt;Base de données&lt;/b&gt;&lt;br&gt;PostgreSQL / Supabase si DATABASE_URL est configurée&lt;br&gt;SQLite en local&lt;br&gt;prix datés et sourcés" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EAF4EC;strokeColor=#4A7C59;fontColor=#1F1B2E;fontSize=12;spacing=9;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="205" width="265" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="agroflux" value="&lt;b&gt;AgroFlux&lt;/b&gt;&lt;br&gt;Référentiel / prix&lt;br&gt;importés en base&lt;br&gt;clé requise pour les prix" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8993A3;fontColor=#1F1B2E;fontSize=12;dashed=1;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="210" width="170" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="whatsapp" value="&lt;b&gt;WhatsApp Meta / Twilio&lt;/b&gt;&lt;br&gt;routes présentes&lt;br&gt;connexion réelle conditionnelle" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8993A3;fontColor=#1F1B2E;fontSize=12;dashed=1;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="75" y="425" width="205" height="105" as="geometry"/>
+        </mxCell>
+        <mxCell id="fallback" value="&lt;b&gt;Services de repli externes&lt;/b&gt;&lt;br&gt;Hugging Face (selon token)&lt;br&gt;Gemini pour certains replis&lt;br&gt;données audio / texte envoyées au fournisseur si appelé" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#8993A3;fontColor=#1F1B2E;fontSize=11;dashed=1;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="340" y="420" width="255" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="tunnel" value="&lt;b&gt;Tunnel Cloudflare&lt;/b&gt;&lt;br&gt;URL HTTPS publique vers la machine du groupe&lt;br&gt;cloudflared initie une connexion sortante chiffrée&lt;br&gt;quick tunnel : URL changeante; utile si Render appelle un service privé" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3D9;strokeColor=#D08B24;fontColor=#1F1B2E;fontSize=11;dashed=1;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="665" y="420" width="285" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="ai-service" value="&lt;b&gt;Service IA&lt;/b&gt;&lt;br&gt;FastAPI sur machine du groupe :7860&lt;br&gt;modèles préentraînés + adapters français / fon&lt;br&gt;STT / traduction / TTS; protégé par X-API-Key" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3D9;strokeColor=#D08B24;fontColor=#1F1B2E;fontSize=12;dashed=1;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="420" width="280" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="render-note" value="À CONFIRMER en production : AI_SERVICE_URL / AI_SERVICE_KEY renseignées dans Render, tunnel démarré, service IA joignable. Le dépôt décrit le montage, mais ne prouve pas qu’il est actif." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8E8;strokeColor=#E0AE45;fontColor=#78520B;fontSize=11;align=left;spacing=9;" vertex="1" parent="1">
+          <mxGeometry x="1330" y="405" width="200" height="145" as="geometry"/>
+        </mxCell>
+        <mxCell id="finetuning-note" value="Fine-tuning : aucun entraînement propre à AgroBot repéré dans le dépôt. Le service charge des modèles préentraînés et les adapters français / fon existants." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFEBFC;strokeColor=#8F7BE8;fontColor=#2E1F6B;fontSize=11;align=left;spacing=7;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="355" width="485" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="local-browser" value="&lt;b&gt;Navigateur local&lt;/b&gt;&lt;br&gt;ouvre /demo" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#68A982;fontColor=#1F1B2E;fontSize=13;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="85" y="695" width="190" height="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="local-api" value="&lt;b&gt;Conteneur API&lt;/b&gt;&lt;br&gt;FastAPI :8000&lt;br&gt;docker-compose" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EAF4EC;strokeColor=#68A982;fontColor=#1F1B2E;fontSize=13;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="390" y="690" width="230" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="local-db" value="&lt;b&gt;SQLite local&lt;/b&gt;&lt;br&gt;/tmp/agrobot.db&lt;br&gt;(selon docker-compose)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#68A982;fontColor=#1F1B2E;fontSize=12;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="770" y="690" width="230" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="local-ai" value="&lt;b&gt;Conteneur service-ia&lt;/b&gt;&lt;br&gt;FastAPI :7860&lt;br&gt;réseau interne Docker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#68A982;fontColor=#1F1B2E;fontSize=12;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="690" width="260" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="local-note" value="En local, l’API appelle directement &lt;b&gt;http://service-ia:7860&lt;/b&gt; sur le réseau Compose : aucun tunnel Cloudflare nécessaire." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3F8F5;strokeColor=#68A982;fontColor=#24633A;fontSize=12;align=left;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="85" y="795" width="1390" height="35" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="example-1" value="&lt;b&gt;1. Demande&lt;/b&gt;&lt;br&gt;Texte : « prix du soja à Bohicon »&lt;br&gt;ou audio envoyé à POST /chat/voice" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E0AE45;fontColor=#1F1B2E;fontSize=13;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="75" y="925" width="340" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="example-2" value="&lt;b&gt;2. Traitement&lt;/b&gt;&lt;br&gt;Le texte va à /chat; pour l’audio, le service IA transcrit si disponible. L’orchestrateur identifie produit et région, puis interroge la base." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E0AE45;fontColor=#1F1B2E;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="470" y="925" width="470" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="example-3" value="&lt;b&gt;3. Réponse vérifiable&lt;/b&gt;&lt;br&gt;S’il existe un relevé correspondant : prix enregistré + date + source. Sinon, AgroBot doit signaler l’absence de donnée — aucun montant n’est à inventer." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#E0AE45;fontColor=#1F1B2E;fontSize=12;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="995" y="925" width="525" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="legend" value="Légende : trait plein = flux principal configuré; pointillé = optionnel / dépend d’une configuration ou d’un service externe. Le tunnel transporte les appels du service IA, pas les requêtes vers la base de prix." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#514B65;" vertex="1" parent="1">
+          <mxGeometry x="55" y="1073" width="1480" height="22" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -36,7 +36,11 @@ class ChatEntrant(BaseModel):
 
     message: str = Field(
         ...,
-        examples=["prix soja Bohicon", "combien coûte le maïs à Bohicon ?"],
+        examples=[
+            "prix soja Bohicon",
+            "combien coûte le maïs à Bohicon ?",
+            "prix du soja et du maïs",
+        ],
         description="Texte du producteur (français ou fon)",
     )
     latitude: float | None = Field(
@@ -107,7 +111,8 @@ def _audio_du_canal(canal: SimulationCanal) -> tuple[str | None, str]:
     description=(
         "Envoie un message comme sur WhatsApp et renvoie la réponse de "
         "l'assistant (texte FR + vocal optionnel). Aucun prix inventé : "
-        "base + comparatif uniquement."
+        "base + comparatif uniquement. Pour plusieurs produits reconnus, "
+        "chaque commune manquante est demandée séparément."
     ),
 )
 def chat(

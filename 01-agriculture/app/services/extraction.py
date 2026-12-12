@@ -6,7 +6,7 @@ Deux modes (EXTRACTION_MODE en .env) :
 - "auto"      : mots-clés d'abord, LLM en secours si un champ manque.
 
 MÊME SIGNATURE dans tous les cas : retourne
-    {"produit", "commune", "langue", "commune_floue"}
+    {"produit", "produits", "commune", "communes", "langue", "commune_floue"}
 """
 
 import logging
@@ -61,17 +61,28 @@ def _mot_present(texte_normalise: str, mot_normalise: str) -> bool:
     return re.search(motif, texte_normalise) is not None
 
 
-def _trouver_dans_texte(texte_normalise: str, session: Session, modele) -> str | None:
-    """Premier nom/synonyme de `modele` présent dans le texte → nom canonique."""
+def _trouver_tous_dans_texte(
+    texte_normalise: str, session: Session, modele
+) -> list[str]:
+    """Noms de produits/communes reconnus, dans l'ordre où ils sont cités."""
+    trouves: list[tuple[int, str]] = []
     for objet in session.scalars(select(modele)).all():
         if modele is Produit:
             candidats = objet.tous_les_noms()
         else:  # Commune
             candidats = [objet.nom]
+        positions: list[int] = []
         for nom in candidats:
-            if _mot_present(texte_normalise, normaliser(nom)):
-                return objet.nom
-    return None
+            match = re.search(
+                rf"(?<!\w){re.escape(normaliser(nom))}(?!\w)",
+                texte_normalise,
+            )
+            if match:
+                positions.append(match.start())
+        if positions:
+            trouves.append((min(positions), objet.nom))
+    trouves.sort(key=lambda resultat: resultat[0])
+    return [nom for _, nom in trouves]
 
 
 def _trouver_commune_floue(texte_normalise: str, session: Session) -> str | None:
@@ -123,7 +134,9 @@ def _detecter_langue(texte: str) -> str:
 def extraire_avec_mots_cles(texte: str, session: Session) -> dict:
     """Extraction déterministe (gratuite, hors ligne)."""
     texte_normalise = normaliser(texte or "")
-    commune = _trouver_dans_texte(texte_normalise, session, Commune)
+    produits = _trouver_tous_dans_texte(texte_normalise, session, Produit)
+    communes = _trouver_tous_dans_texte(texte_normalise, session, Commune)
+    commune = communes[0] if communes else None
     commune_floue = False
     if commune is None:
         # Repli tolérant aux fautes de transcription (voix) — avant les
@@ -134,8 +147,10 @@ def extraire_avec_mots_cles(texte: str, session: Session) -> dict:
         # Alias phonétiques (« bo li co » → « Bohicon ») sur le texte source
         commune = _trouver_commune_alias(texte_normalise, session)
     return {
-        "produit": _trouver_dans_texte(texte_normalise, session, Produit),
+        "produit": produits[0] if produits else None,
+        "produits": produits,
         "commune": commune,
+        "communes": communes,
         "langue": _detecter_langue(texte or ""),
         "commune_floue": commune_floue,
     }
@@ -145,7 +160,7 @@ def extraire_avec_mots_cles(texte: str, session: Session) -> dict:
 def extraire_demande(texte: str, session: Session) -> dict:
     """Extrait la demande d'un message WhatsApp (voir modes ci-dessus).
 
-    Retourne toujours {"produit", "commune", "langue"} ;
+    Retourne toujours {"produit", "produits", "commune", "communes", "langue"} ;
     une valeur absente vaut None (à ne pas confondre avec un prix manquant).
     """
     mode = (settings.extraction_mode or "auto").lower()
@@ -160,6 +175,14 @@ def extraire_demande(texte: str, session: Session) -> dict:
         demande = extraire_avec_llm(texte, session)
         if demande is not None:
             demande.setdefault("commune_floue", False)
+            demande.setdefault(
+                "produits",
+                [demande["produit"]] if demande.get("produit") else [],
+            )
+            demande.setdefault(
+                "communes",
+                [demande["commune"]] if demande.get("commune") else [],
+            )
             return demande
         logger.warning("LLM indisponible → repli sur les mots-clés")
         enregistrer_repli("GEMINI", "extraction_mots_cles", service="gemini")
@@ -167,6 +190,15 @@ def extraire_demande(texte: str, session: Session) -> dict:
 
     # mode "auto" : mots-clés d'abord, LLM comble les manques
     demande = extraire_avec_mots_cles(texte, session)
+    if len(demande["produits"]) > 1:
+        ignorer_etape(
+            "GEMINI",
+            "produits_multiples_reconnus",
+            service="gemini",
+            data_type="texte",
+            size_bytes=len(texte.encode("utf-8")),
+        )
+        return demande
     if demande["produit"] is not None and demande["commune"] is not None:
         ignorer_etape(
             "GEMINI",
@@ -190,6 +222,7 @@ def extraire_demande(texte: str, session: Session) -> dict:
     # Le LLM ne complète que les champs manquants (jamais d'écrasement)
     if demande["produit"] is None:
         demande["produit"] = llm["produit"]
+        demande["produits"] = [llm["produit"]] if llm["produit"] else []
     if demande["commune"] is None:
         demande["commune"] = llm["commune"]
     if llm["langue"] and llm["langue"] != "fr":

@@ -26,9 +26,17 @@ L'adaptateur français se trouve dans `app/i18n/fr.py` (messages, reconnaissance
 locale, rendu des comparatifs et phrasage vocal). L'extraction, la consultation
 des prix et les règles métier restent partagées entre les langues.
 
-**Règle absolue : aucun prix n'est inventé.** Tous les prix viennent de la base,
-avec leur date et leur source (`DONNEES_TEST` ou `AGROFLUX`). Le LLM ne sert
-qu'à comprendre la demande — jamais à produire un chiffre.
+**Règle absolue : aucune donnée de prix n'est inventée.** Tous les prix viennent
+de la base, avec leur date et leur source (`DONNEES_TEST` ou `AGROFLUX`). Une
+recherche de prix exige un produit et une commune identifiés dans la demande :
+si l'un manque, AgroBot le demande et conserve le contexte uniquement pour cette
+réponse de précision. La GPS sert à calculer la proximité, pas à choisir
+silencieusement une commune. Le LLM ne complète pas les champs absents.
+Pour plusieurs produits reconnus, AgroBot demande séparément la commune de
+chacun, puis regroupe les comparatifs trouvés dans une réponse texte et vocale.
+Si une commune est explicitement donnée avec la liste de produits, elle
+s'applique à chacun. Si une commune différente est écrite après chaque
+produit, les paires sont associées dans l'ordre du message.
 
 ## Lancer le projet
 
@@ -84,8 +92,8 @@ seulement, canal console (réponses dans les logs).
   français. Les étapes inutiles sont
   tracées comme ignorées.
 - **Google Gemini** : reçoit l'audio uniquement si la transcription Hugging Face
-  échoue. Pour l'extraction complexe, il reçoit le message texte et les listes
-  locales de produits et communes; le mode mots-clés évite cet appel.
+  échoue. Il n'est pas utilisé pour compléter un produit ou une commune absent
+  d'une demande de prix.
 - **AgroFlux** : la synchronisation explicite récupère le référentiel public et,
   si une clé est configurée, les derniers prix. Aucun contenu de conversation
   n'est transmis; les messages de chat consultent les données déjà en base.

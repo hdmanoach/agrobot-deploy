@@ -28,11 +28,13 @@ dépendent d’une synchronisation AgroFlux configurée et de sa clé API.
 
 1. Le producteur écrit une demande (par exemple « prix du soja à Bohicon »).
 2. L’orchestrateur détecte la langue et extrait le produit et le lieu d’abord
-   avec des règles locales et des synonymes.
-3. Si la demande reste ambiguë, le mode `auto` peut appeler Gemini pour compléter
-   les champs manquants.
-4. Le service prix consulte les relevés en base, filtre par commune ou rayon
-   géographique et retourne les données disponibles.
+   par correspondance avec les produits et communes connus en base.
+3. Si le produit ou la commune manque, l’assistant pose une question et garde
+   temporairement l’autre champ pour compléter cette demande. Une nouvelle
+   demande de prix doit préciser à nouveau sa commune ; le GPS ne la choisit pas
+   à sa place.
+4. Le service prix consulte les relevés en base pour la commune demandée et
+   retourne uniquement les données disponibles.
 5. Le comparatif présente le prix, l’unité, le marché, la date et la source ;
    il signale les relevés de plus de sept jours.
 6. La réponse est écrite en français. Une réponse vocale est ajoutée si le
@@ -67,8 +69,9 @@ n’est pas disponible, le texte reste le repli privilégié.
    source visibles, aucune valeur fabriquée par le modèle.
 3. **Accessibilité** : parcours conversationnel inspiré de WhatsApp, texte et
    voix en français et fon ; les autres langues retombent sur le français.
-4. **IA au bon endroit** : règles déterministes pour les demandes simples ;
-   Gemini ne sert qu’à l’extraction complexe, et ne décide pas du prix.
+4. **IA au bon endroit** : les champs produit et commune sont reconnus à partir
+   des éléments connus en base ; Gemini ne choisit pas de valeur manquante et ne
+   décide jamais du prix.
 5. **Architecture résiliente** : le service IA local est optionnel ; des replis
    sont prévus et les fonctions métier principales restent séparées.
 6. **Traçabilité et tests** : étapes et latences peuvent être inspectées ; les

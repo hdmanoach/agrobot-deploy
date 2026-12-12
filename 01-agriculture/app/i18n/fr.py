@@ -78,6 +78,14 @@ def aucun_prix(produit: str) -> str:
     )
 
 
+def precision_commune_produit(produit: str) -> str:
+    """Demande la commune associée à un produit d'une requête multiple."""
+    return (
+        f"Pour « {produit} », dans quelle commune souhaitez-vous le prix ? "
+        "Ex. : Bohicon, Cotonou, Parakou."
+    )
+
+
 def titre_comparatif(produit: str) -> str:
     return f"Comparatif des prix — {produit}"
 
