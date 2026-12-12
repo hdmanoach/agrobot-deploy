@@ -22,9 +22,9 @@ Le dossier `.github/` à la racine contient le contrôle qualité, commun à tou
 
 | Nom | Rôle | GitHub |
 |---|---|---|
-| | | |
+| HOSSOU DODO Manoach| Developper| https://github.com/hdmanoach|
 
-Mentor : [nom]
+Mentor : David AKPOVI
 
 ## Les sessions
 
